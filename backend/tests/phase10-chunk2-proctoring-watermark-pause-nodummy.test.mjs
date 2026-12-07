@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(__dirname, '..');
-const frontendRoot = path.resolve(__dirname, '../../extracted_frontend');
+const frontendRoot = path.resolve(__dirname, '../../frontend');
 
 test('Phase 10 Chunk 2.1: Zero-Dummy Hardening (100ms Strict API, Material Binary 404, Clean Auth Defaults)', () => {
   const providersContent = fs.readFileSync(

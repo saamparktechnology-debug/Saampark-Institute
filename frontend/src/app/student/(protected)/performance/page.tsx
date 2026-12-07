@@ -1,5 +1,5 @@
-import { RolePerformanceAnalyticsView } from '@/features/assessments';
+import { StudentPerformanceView } from '@/features/academic-suite';
 
 export default function StudentPerformancePage() {
-  return <RolePerformanceAnalyticsView role="STUDENT" />;
+  return <StudentPerformanceView />;
 }

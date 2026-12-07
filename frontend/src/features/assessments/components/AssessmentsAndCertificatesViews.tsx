@@ -428,7 +428,7 @@ export function RoleAssignmentsWorkspaceView({
         {role === 'TEACHER' && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
             <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-indigo-500" /> Create Course Assignment (`POST /api/v1/assignments`)
+              <Plus className="w-4 h-4 text-indigo-500" /> Create Course Assignment
             </h2>
             <p className="text-xs text-slate-500 mb-4">
               Publishes a new assignment to enrolled students in your assigned course.
@@ -512,7 +512,7 @@ export function RoleAssignmentsWorkspaceView({
           {/* Left Column: Assignment List */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
             <h3 className="text-sm font-bold flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-cyan-400" /> Assignments (`GET /api/v1/assignments`)
+              <ClipboardList className="w-4 h-4 text-cyan-400" /> Assignments
             </h3>
             {isLoading && <p className="text-xs text-slate-500">Loading assignments...</p>}
             {isError && (
@@ -611,7 +611,7 @@ export function RoleAssignmentsWorkspaceView({
                       className="space-y-3"
                     >
                       <p className="text-xs font-bold flex items-center gap-1.5">
-                        <Send className="w-3.5 h-3.5 text-violet-400" /> Submit / Resubmit Assignment (`POST /api/v1/assignments/:id/submit`)
+                        <Send className="w-3.5 h-3.5 text-violet-400" /> Submit / Resubmit Assignment
                       </p>
                       <textarea
                         rows={3}
@@ -1059,7 +1059,7 @@ export function RoleExamsAndResultsView({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold flex items-center gap-2">
-                  <FileCheck className="w-4 h-4 text-indigo-500" /> Standard CBT Examination &amp; Question Bank Builder (`POST /api/v1/exams`)
+                  <FileCheck className="w-4 h-4 text-indigo-500" /> Standard CBT Examination &amp; Question Bank Builder
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Configure examination timing, proctoring strike limits, and build a custom multi-question objective question bank (`MCQ_SINGLE` &amp; `TRUE_FALSE`). Correct answers (`isCorrect`) are automatically stripped from student responses until `resultPublishAt`.
@@ -2216,7 +2216,7 @@ export function RolePerformanceAnalyticsView({
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
               <h3 className="text-sm font-bold mb-4 flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-indigo-400" /> Assigned-Course Student Performance Matrix (`GET /api/v1/exams/performance`)
+                <BarChart3 className="w-4 h-4 text-indigo-400" /> Assigned-Course Student Performance Matrix
               </h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -2315,7 +2315,7 @@ export function PublicCertificateVerificationPortal({
           </div>
           <div>
             <span className="font-bold tracking-tight text-lg text-white">
-              Saampark Institute • Gemini Argon LMS
+              Saampark Institute Private Limited
             </span>
             <span className="block text-xs text-slate-400">
               Official Public Academic Credential Verification Registry (No Login Required)
@@ -2377,7 +2377,7 @@ export function PublicCertificateVerificationPortal({
 
           {isFetching && (
             <p className="text-xs text-cyan-400 font-mono">
-              Querying live certificate registry (`GET /api/v1/certificates/verify/{codeInput}`)...
+              Querying live certificate registry...
             </p>
           )}
 
@@ -2486,7 +2486,7 @@ export function PublicCertificateVerificationPortal({
       </main>
 
       <footer className="max-w-4xl w-full mx-auto text-center text-xs text-slate-500 border-t border-slate-900 pt-4">
-        Saampark Institute Public Credential Registry • Real-Time MySQL Verification (`GET /api/v1/certificates/verify/:certificateNumber`)
+        Saampark Institute Public Credential Registry
       </footer>
     </div>
   );
@@ -2546,7 +2546,7 @@ export function RoleCertificatesView({
         <div className="rounded-2xl border border-cyan-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Search className="w-4 h-4 text-cyan-400" /> Verify Certificate Authenticity (`GET /api/v1/certificates/verify/:code`)
+              <Search className="w-4 h-4 text-cyan-400" /> Verify Certificate Authenticity
             </h2>
             <a
               href="/verify-certificate?code=CERT-ARGON-2026-PHYS401-0042"
@@ -2598,7 +2598,7 @@ export function RoleCertificatesView({
         {role === 'ADMIN' && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3">
             <h3 className="text-sm font-bold flex items-center gap-2">
-              <Award className="w-4 h-4 text-emerald-400" /> Issue Certificate for Enrollment (`POST /api/v1/certificates/issue`)
+              <Award className="w-4 h-4 text-emerald-400" /> Issue Certificate for Enrollment
             </h3>
             <div className="flex flex-col sm:flex-row gap-3">
               <select
@@ -2628,7 +2628,7 @@ export function RoleCertificatesView({
         {/* Certificates Directory */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
           <h3 className="text-sm font-bold mb-4">
-            Issued Certificates &amp; Public Verification URLs (`GET /api/v1/certificates`)
+            Issued Certificates &amp; Public Verification URLs
           </h3>
           {isLoading && <p className="text-xs text-slate-500">Loading certificates...</p>}
           {!isLoading && certificates.length === 0 && (

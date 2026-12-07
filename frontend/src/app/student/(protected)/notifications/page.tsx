@@ -1,5 +1,5 @@
-import { RoleNotificationsView } from '@/features/operations';
+import { NotificationsAndAnnouncementsView } from '@/features/academic-suite';
 
 export default function StudentNotificationsPage() {
-  return <RoleNotificationsView role="STUDENT" />;
+  return <NotificationsAndAnnouncementsView role="STUDENT" />;
 }

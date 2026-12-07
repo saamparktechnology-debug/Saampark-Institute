@@ -27,6 +27,7 @@ import {
   useReferralsQuery,
   useRefundPaymentMutation,
   useReviewRedemptionMutation,
+  useTeacherEarningsSummaryQuery,
   useTeacherPayoutsQuery,
   useUpdatePaymentGstDetailsMutation,
   useUpdateTeacherPayoutStatusMutation,
@@ -393,7 +394,7 @@ function StudentReferralShareCard({
   }, []);
 
   const referralUrl = `${origin}/student/login?tab=REGISTER&ref=${encodeURIComponent(referralCode)}`;
-  const shareMessage = `Join me on Saampark Institute (Gemini Argon LMS)! Register using my referral link to get started, or enter code ${referralCode} during signup: ${referralUrl}`;
+  const shareMessage = `Join me on Saampark Institute Private Limited! Register using my referral link to get started, or enter code ${referralCode} during signup: ${referralUrl}`;
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
   const emailShareHref = `mailto:?subject=${encodeURIComponent(
     `Invitation to join Saampark Institute LMS (Referral Code: ${referralCode})`
@@ -557,7 +558,7 @@ export function AdminPaymentsAndPayoutsView() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div>
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <IndianRupee className="w-4 h-4 text-emerald-500" /> Generate Teacher Revenue-Share Payout with Section 194J TDS (`POST /api/v1/teacher-payouts/generate`)
+              <IndianRupee className="w-4 h-4 text-emerald-500" /> Generate Teacher Revenue-Share Payout with Section 194J TDS
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Computes Gross Teacher Share (`Gross Collections × Share %`), deducts Section 194J TDS (default 10% for technical/professional services), and outputs Net Disbursable Payout.
@@ -682,11 +683,11 @@ export function AdminPaymentsAndPayoutsView() {
           )}
         </div>
 
-        {/* Installment Moratorium / Schedule Extension & Overdue Auto-Unlock (`POST /api/v1/enrollments/:id/extend-schedule`) */}
+        {/* Installment Moratorium / Schedule Extension & Overdue Auto-Unlock */}
         <div className="rounded-2xl border border-indigo-500/30 bg-white dark:bg-[#111827] p-6 space-y-3">
           <div>
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <RotateCcw className="w-4 h-4 text-indigo-400" /> Academic / Medical Moratorium &amp; Installment Schedule Extension (`POST /api/v1/enrollments/:id/extend-schedule`)
+              <RotateCcw className="w-4 h-4 text-indigo-400" /> Academic / Medical Moratorium &amp; Installment Schedule Extension
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Shifts unpaid (`PENDING` or `OVERDUE`) installment `dueAt` and `graceEndsAt` dates forward by 1–90 days and automatically unlocks `SUSPENDED_OVERDUE` students.
@@ -754,7 +755,7 @@ export function AdminPaymentsAndPayoutsView() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-cyan-400" /> Payment Transactions, GST Split (SAC 999293) & Refund Credit Notes (`GET /api/v1/payments`)
+              <CreditCard className="w-4 h-4 text-cyan-400" /> Payment Transactions, GST Split (SAC 999293) & Refund Credit Notes
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -902,7 +903,7 @@ export function AdminWalletsAndRedemptionsView() {
       <div className="space-y-6">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" /> UPI Redemption Requests (`GET/PATCH /api/v1/wallets/redemptions`)
+            <ShieldCheck className="w-4 h-4 text-emerald-500" /> UPI Redemption Requests
           </h2>
           {redemptionsLoading && <p className="text-xs text-slate-500">Loading UPI redemptions...</p>}
           <div className="overflow-x-auto">
@@ -964,7 +965,7 @@ export function AdminWalletsAndRedemptionsView() {
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
           <h2 className="text-sm font-bold mb-3">
-            Platform User Wallets (`GET /api/v1/wallets/admin/all`)
+            Platform User Wallets
           </h2>
           {walletsLoading && <p className="text-xs text-slate-500">Loading wallets...</p>}
           <div className="overflow-x-auto">
@@ -1026,7 +1027,7 @@ export function StudentPaymentHistoryView() {
       <div className="space-y-6">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131127] p-6">
           <h2 className="text-sm font-bold mb-4">
-            Your Payment Transactions & Tax Invoices (`GET /api/v1/payments`)
+            Your Payment Transactions & Tax Invoices
           </h2>
           {isLoading && <p className="text-xs text-slate-500">Loading your payment history...</p>}
           <div className="overflow-x-auto">
@@ -1325,7 +1326,7 @@ export function StudentWalletAndRedemptionView() {
             {/* 3. Request UPI Redemption Card */}
             <div className="rounded-2xl border border-violet-500/40 bg-white dark:bg-[#131127] p-6 space-y-4">
               <h2 className="text-sm font-bold flex items-center gap-2">
-                <ArrowUpRight className="w-4 h-4 text-violet-400" /> Request UPI Redemption (`POST /api/v1/wallets/redemptions` — AES-256-GCM Encrypted)
+                <ArrowUpRight className="w-4 h-4 text-violet-400" /> Request UPI Redemption
               </h2>
               <form
                 onSubmit={redemptionForm.handleSubmit((vals) =>
@@ -1365,7 +1366,7 @@ export function StudentWalletAndRedemptionView() {
             {/* 4. Referred Friends & Attribution Status Table */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131127] p-6">
               <h3 className="text-sm font-bold mb-3 flex items-center gap-2">
-                <Gift className="w-4 h-4 text-emerald-400" /> Referred Friends &amp; Reward Status (`GET /api/v1/referrals`)
+                <Gift className="w-4 h-4 text-emerald-400" /> Referred Friends &amp; Reward Status
               </h3>
               {referralsData && referralsData.items.length > 0 ? (
                 <div className="overflow-x-auto">
@@ -1476,7 +1477,7 @@ export function RoleReferralsView({ role }: { role: 'ADMIN' | 'STUDENT' }) {
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
           <h2 className="text-sm font-bold mb-3">
-            Referrals (`GET /api/v1/referrals`)
+            Referrals
           </h2>
           {isLoading && <p className="text-xs text-slate-500">Loading referrals...</p>}
           <div className="overflow-x-auto">
@@ -1517,62 +1518,251 @@ export function RoleReferralsView({ role }: { role: 'ADMIN' | 'STUDENT' }) {
 // 6. TEACHER REVENUE-SHARE PAYOUT HISTORY VIEW (/teacher/payouts)
 // ============================================================================
 
+function openPrintablePayoutSlip(p: {
+  id: string;
+  teacherName: string;
+  teacherEmail: string;
+  courseCode?: string | null;
+  courseTitle?: string | null;
+  periodStart: string;
+  periodEnd: string;
+  grossCourseCollections: string;
+  revenueSharePercentSnapshot: string;
+  grossPayoutAmount: string;
+  tdsPercent?: string;
+  tdsAmount?: string;
+  adjustments: string;
+  netPayoutAmount: string;
+  status: string;
+  paymentReference: string | null;
+  paidAt: string | null;
+  notes: string | null;
+}) {
+  if (typeof window === 'undefined') return;
+  const w = window.open('', '_blank', 'width=820,height=900');
+  if (!w) return;
+  w.document.write(`<!doctype html>
+<html>
+<head>
+  <title>Payout Slip - ${p.teacherName}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; padding: 36px; max-width: 760px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 14px; margin-bottom: 24px; }
+    h1 { font-size: 20px; margin: 0; }
+    .muted { color: #64748b; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }
+    th { background: #f8fafc; font-weight: 600; }
+    .right { text-align: right; font-family: monospace; }
+    .total { font-weight: 800; font-size: 15px; background: #ecfdf5; color: #065f46; }
+    @media print { button { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Saampark Institute Private Limited</h1>
+      <div class="muted">Instructor Payout Statement &amp; Section 194J TDS Summary</div>
+    </div>
+    <div style="text-align:right">
+      <div><strong>Status:</strong> ${p.status}</div>
+      <div class="muted">Period: ${p.periodStart} to ${p.periodEnd}</div>
+    </div>
+  </div>
+  <div style="margin-bottom:18px;font-size:13px;">
+    <div><strong>Instructor:</strong> ${p.teacherName} (${p.teacherEmail})</div>
+    ${p.courseCode ? `<div><strong>Course:</strong> ${p.courseCode} — ${p.courseTitle || ''}</div>` : ''}
+    ${p.paymentReference ? `<div><strong>UTR / Reference:</strong> ${p.paymentReference}</div>` : ''}
+    ${p.paidAt ? `<div><strong>Paid On:</strong> ${new Date(p.paidAt).toLocaleDateString('en-IN')}</div>` : ''}
+  </div>
+  <table>
+    <thead>
+      <tr><th>Component</th><th class="right">Amount (INR)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Verified Course Fee Collections</td><td class="right">₹${p.grossCourseCollections}</td></tr>
+      <tr><td>Instructor Revenue Share (${p.revenueSharePercentSnapshot}%)</td><td class="right">₹${p.grossPayoutAmount}</td></tr>
+      <tr><td>Less: Section 194J TDS (${p.tdsPercent || '10.00'}%)</td><td class="right">-₹${p.tdsAmount || '0.00'}</td></tr>
+      <tr><td>Net Adjustments (Fixed / Bonus / TDS Reconciliation)</td><td class="right">₹${p.adjustments}</td></tr>
+      <tr class="total"><td>Net Payable / Disbursed</td><td class="right">₹${p.netPayoutAmount}</td></tr>
+    </tbody>
+  </table>
+  ${p.notes ? `<p class="muted" style="margin-top:14px;">Notes: ${p.notes}</p>` : ''}
+  <button onclick="window.print()" style="margin-top:20px;padding:8px 16px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600;">Print / Save PDF</button>
+</body>
+</html>`);
+  w.document.close();
+}
+
 export function TeacherPayoutHistoryView() {
-  const { data: payouts = [], isLoading } = useTeacherPayoutsQuery();
+  const { data: summary, isLoading: summaryLoading } = useTeacherEarningsSummaryQuery();
+  const { data: payouts = [], isLoading: payoutsLoading } = useTeacherPayoutsQuery();
+
+  const kpis = summary?.kpis;
 
   return (
-    <RolePanelShell
-      role="TEACHER"
-      operatorName="Instructor Compensation"
-      operatorSubtitle="Revenue-Share & Section 194J TDS Statements"
-      headerTitle="My Revenue-Share Payout & Section 194J TDS Statements"
-    >
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
-        <h2 className="text-sm font-bold mb-4">
-          Your Revenue-Share Payout Statements (`GET /api/v1/teacher-payouts`)
-        </h2>
-        {isLoading && <p className="text-xs text-slate-500">Loading your payout history...</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                <th className="py-2 px-3">Period</th>
-                <th className="py-2 px-3">Gross Course Collections</th>
-                <th className="py-2 px-3">Gross Share</th>
-                <th className="py-2 px-3">Sec 194J TDS</th>
-                <th className="py-2 px-3">Net Disbursed</th>
-                <th className="py-2 px-3">Notes / Reference</th>
-                <th className="py-2 px-3 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800">
-              {payouts.map((p) => (
-                <tr key={p.id}>
-                  <td className="py-2.5 px-3 font-mono">
-                    {p.periodStart} → {p.periodEnd}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono">₹{p.grossCourseCollections}</td>
-                  <td className="py-2.5 px-3 font-mono">
-                    ₹{p.grossPayoutAmount} ({p.revenueSharePercentSnapshot}%)
-                  </td>
-                  <td className="py-2.5 px-3 font-mono text-amber-400">
-                    -₹{p.tdsAmount || '0.00'} ({p.tdsPercent || '10.00'}%)
-                  </td>
-                  <td className="py-2.5 px-3 font-mono font-bold text-emerald-400">
-                    ₹{p.netPayoutAmount}
-                  </td>
-                  <td className="py-2.5 px-3 text-slate-500">
-                    {p.notes || p.paymentReference || '—'}
-                  </td>
-                  <td className="py-2.5 px-3 text-right">
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">
-                      {p.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <RolePanelShell role="TEACHER" headerTitle="My Earnings & Payouts">
+      <div className="space-y-6">
+        {/* 4 Live Earnings KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: 'Unsettled Accrued', value: `₹${kpis?.unsettledAccruedInr || '0.00'}`, tone: 'text-cyan-500' },
+            { label: 'Approved (Pending Bank)', value: `₹${kpis?.approvedPendingInr || '0.00'}`, tone: 'text-amber-500' },
+            { label: 'Paid to Bank', value: `₹${kpis?.settledPaidInr || '0.00'}`, tone: 'text-emerald-500' },
+            { label: 'Total Net Earned', value: `₹${kpis?.totalNetEarnedInr || '0.00'}`, tone: 'text-indigo-500' },
+          ].map((card) => (
+            <div
+              key={card.label}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4"
+            >
+              <div className="text-xs text-slate-500 dark:text-slate-400">{card.label}</div>
+              <div className={`mt-1 text-xl font-bold font-mono ${card.tone}`}>{card.value}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Course-Wise Live Earnings Breakdown */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+          <h2 className="text-sm font-bold">Course-Wise Earnings Breakdown</h2>
+          {summaryLoading ? (
+            <p className="text-xs text-slate-500">Loading course earnings...</p>
+          ) : !summary || summary.courseEarnings.length === 0 ? (
+            <p className="text-xs text-slate-500">No active course assignments found.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                    <th className="py-2 px-3">Course</th>
+                    <th className="py-2 px-3">Share %</th>
+                    <th className="py-2 px-3">Students</th>
+                    <th className="py-2 px-3">Fee Collected</th>
+                    <th className="py-2 px-3">Gross Share</th>
+                    <th className="py-2 px-3">Sec 194J TDS</th>
+                    <th className="py-2 px-3">Unsettled Net</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800">
+                  {summary.courseEarnings.map((c) => (
+                    <tr key={`${c.teacherId}-${c.courseId}`}>
+                      <td className="py-2.5 px-3 font-semibold">
+                        {c.courseCode} — {c.courseTitle}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono">{c.revenueSharePercent}%</td>
+                      <td className="py-2.5 px-3">{c.activeStudentsCount}</td>
+                      <td className="py-2.5 px-3 font-mono">₹{c.capturedCollectionsInr}</td>
+                      <td className="py-2.5 px-3 font-mono">₹{c.grossShareInr}</td>
+                      <td className="py-2.5 px-3 font-mono text-amber-500">-₹{c.tdsAmountInr}</td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-cyan-500">
+                        ₹{c.unsettledNetInr}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Recent Fee Contributions */}
+        {summary && summary.recentCollections.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+            <h2 className="text-sm font-bold">Recent Fee Contributions</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                    <th className="py-2 px-3">Date</th>
+                    <th className="py-2 px-3">Course</th>
+                    <th className="py-2 px-3">Plan</th>
+                    <th className="py-2 px-3">Fee Collected</th>
+                    <th className="py-2 px-3 text-right">Your Net Share</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800">
+                  {summary.recentCollections.map((rc) => (
+                    <tr key={rc.id}>
+                      <td className="py-2 px-3 text-slate-500">
+                        {new Date(rc.date).toLocaleDateString('en-IN')}
+                      </td>
+                      <td className="py-2 px-3 font-medium">
+                        {rc.courseCode} — {rc.courseTitle}
+                      </td>
+                      <td className="py-2 px-3">{rc.planType}</td>
+                      <td className="py-2 px-3 font-mono">₹{rc.collectedAmountInr}</td>
+                      <td className="py-2 px-3 font-mono font-bold text-emerald-500 text-right">
+                        ₹{rc.netTeacherShareInr} ({rc.revenueSharePercent}%)
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Payout Statements */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+          <h2 className="text-sm font-bold">Payout Statements</h2>
+          {payoutsLoading ? (
+            <p className="text-xs text-slate-500">Loading payout statements...</p>
+          ) : payouts.length === 0 ? (
+            <p className="text-xs text-slate-500">No settled payout batches generated yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                    <th className="py-2 px-3">Period</th>
+                    <th className="py-2 px-3">Course</th>
+                    <th className="py-2 px-3">Collections</th>
+                    <th className="py-2 px-3">Gross Share</th>
+                    <th className="py-2 px-3">TDS (194J)</th>
+                    <th className="py-2 px-3">Net Payout</th>
+                    <th className="py-2 px-3">Reference</th>
+                    <th className="py-2 px-3 text-right">Status / Slip</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800">
+                  {payouts.map((p) => (
+                    <tr key={p.id}>
+                      <td className="py-2.5 px-3 font-mono">
+                        {p.periodStart} → {p.periodEnd}
+                      </td>
+                      <td className="py-2.5 px-3">{p.courseCode || '—'}</td>
+                      <td className="py-2.5 px-3 font-mono">₹{p.grossCourseCollections}</td>
+                      <td className="py-2.5 px-3 font-mono">
+                        ₹{p.grossPayoutAmount} ({p.revenueSharePercentSnapshot}%)
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-amber-500">
+                        -₹{p.tdsAmount || '0.00'}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-emerald-500">
+                        ₹{p.netPayoutAmount}
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-500">
+                        {p.paymentReference || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-bold">
+                            {p.status}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openPrintablePayoutSlip(p)}
+                            className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
+                          >
+                            Print Slip
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </RolePanelShell>

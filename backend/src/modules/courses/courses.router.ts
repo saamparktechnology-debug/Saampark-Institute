@@ -12,11 +12,15 @@ import {
   createPaymentPlanTemplateValidation,
   createSectionValidation,
   toggleLessonCompleteValidation,
+  updateCourseCoverValidation,
   updateCourseStatusValidation,
 } from './courses.validation';
 import { CoursesController } from './courses.controller';
 
 export const coursesRouter = Router();
+
+// Public cover image stream for <img> tags
+coursesRouter.get('/covers/:fileName', CoursesController.streamCourseCover);
 
 coursesRouter.use(authenticate);
 
@@ -45,6 +49,12 @@ coursesRouter.post(
   CoursesController.createCourse
 );
 coursesRouter.get('/:courseId', CoursesController.getCourseDetail);
+coursesRouter.patch(
+  '/:courseId/cover',
+  authorizeRoles('ADMIN', 'TEACHER'),
+  validateRequest(updateCourseCoverValidation),
+  CoursesController.updateCourseCover
+);
 coursesRouter.patch(
   '/:courseId/status',
   authorizeRoles('ADMIN'),

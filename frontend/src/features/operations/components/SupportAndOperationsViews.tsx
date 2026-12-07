@@ -212,7 +212,7 @@ export function SupportCommandWorkspaceView({
           {/* Left Column: Ticket Queue List */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
             <h2 className="text-sm font-bold">
-              Support Queue (`GET /api/v1/support/tickets`)
+              Support Queue
             </h2>
             {isLoading && <p className="text-xs text-slate-500">Loading tickets...</p>}
             {!isLoading && tickets.length === 0 && (
@@ -454,7 +454,7 @@ export function SupportCommandWorkspaceView({
         {contextLookup && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
             <h3 className="text-sm font-bold flex items-center gap-2">
-              <Eye className="w-4 h-4 text-cyan-400" /> Read-Only Billing & Enrollment Reference Lookup (`GET /api/v1/support/context-lookup` — No Financial Mutation Access)
+              <Eye className="w-4 h-4 text-cyan-400" /> Read-Only Billing & Enrollment Reference Lookup
             </h3>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
@@ -540,7 +540,7 @@ export function RoleHelpAndSupportView({
       <div className="space-y-6">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
           <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-violet-500" /> Raise a New Support Ticket (`POST /api/v1/support/tickets`)
+            <Plus className="w-4 h-4 text-violet-500" /> Raise a New Support Ticket
           </h2>
           <form
             onSubmit={ticketForm.handleSubmit((vals) =>
@@ -709,7 +709,7 @@ export function RoleNotificationsView({ role }: { role: RolePanelType }) {
         {role !== 'STUDENT' && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-3">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Send className="w-4 h-4 text-cyan-400" /> Dispatch Role Announcement (`POST /api/v1/notifications`)
+              <Send className="w-4 h-4 text-cyan-400" /> Dispatch Role Announcement
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <input
@@ -756,7 +756,7 @@ export function RoleNotificationsView({ role }: { role: RolePanelType }) {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Bell className="w-4 h-4 text-violet-400" /> Your Inbox (`GET /api/v1/notifications` — Unread: {data?.unreadCount ?? 0})
+              <Bell className="w-4 h-4 text-violet-400" /> Your Inbox
             </h2>
             <button
               type="button"
@@ -821,7 +821,7 @@ export function RoleCalendarView({ role }: { role: 'STUDENT' | 'TEACHER' }) {
     >
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
         <h2 className="text-sm font-bold flex items-center gap-2">
-          <Calendar className="w-4 h-4 text-cyan-400" /> Chronological Schedule (`GET /api/v1/calendar/events`)
+          <Calendar className="w-4 h-4 text-cyan-400" /> Chronological Schedule
         </h2>
         {isLoading && <p className="text-xs text-slate-500">Loading schedule events...</p>}
         <div className="space-y-3">
@@ -1384,7 +1384,7 @@ export function AdminRbacPermissionsView() {
       <div className="space-y-6">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <UserCog className="w-4 h-4 text-emerald-500" /> Register Granular Permission Code (`POST /api/v1/calendar/rbac/permissions`)
+            <UserCog className="w-4 h-4 text-emerald-500" /> Register Granular Permission Code
           </h2>
           <form
             onSubmit={permForm.handleSubmit((vals) =>
@@ -1425,7 +1425,7 @@ export function AdminRbacPermissionsView() {
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
           <h3 className="text-sm font-bold mb-4 flex items-center gap-2">
-            <Shield className="w-4 h-4 text-cyan-400" /> Role Permission Matrix (`GET/POST /api/v1/calendar/rbac`)
+            <Shield className="w-4 h-4 text-cyan-400" /> Role Permission Matrix
           </h3>
           {isLoading && <p className="text-xs text-slate-500">Loading RBAC matrix...</p>}
           <div className="overflow-x-auto">

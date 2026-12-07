@@ -1,4 +1,5 @@
 import path from 'path';
+import { MaterialCategory, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { env } from '../../config/env';
 import { AuthenticatedActor } from '../../types/express';
@@ -6,7 +7,11 @@ import { ApiError } from '../../utils/ApiError';
 import { assertCourseAccessScope } from '../../middlewares/auth.middleware';
 import { LocalVpsStorageAdapter } from '../../integrations/storage.adapter';
 import { OmnichannelMessagingService } from '../../integrations/messaging.adapter';
-import { CourseMaterialDto, MaterialDownloadPayloadDto } from './materials.types';
+import {
+  CourseMaterialDto,
+  MaterialCategoryType,
+  MaterialDownloadPayloadDto,
+} from './materials.types';
 
 const storageAdapter = new LocalVpsStorageAdapter(
   env.JWT_ACCESS_SECRET,
@@ -14,9 +19,131 @@ const storageAdapter = new LocalVpsStorageAdapter(
 );
 
 export class MaterialsService {
+  private static mapMaterial(
+    m: {
+      id: string;
+      courseId: string;
+      lessonId: string | null;
+      subjectId: string | null;
+      category: MaterialCategory;
+      title: string;
+      description: string | null;
+      fileName: string;
+      mimeType: string;
+      sizeBytes: bigint;
+      storageProvider: string;
+      storageKey: string;
+      uploadedById: string;
+      createdAt: Date;
+      course?: { code: string; title: string };
+      subject?: { id: string; name: string } | null;
+    },
+    actorId: string
+  ): CourseMaterialDto {
+    const signedDownloadUrl = storageAdapter.generateSignedDownloadUrl(m.storageKey, actorId);
+    return {
+      id: m.id,
+      courseId: m.courseId,
+      courseCode: m.course?.code,
+      courseTitle: m.course?.title,
+      lessonId: m.lessonId,
+      subjectId: m.subjectId,
+      subjectName: m.subject?.name || null,
+      category: m.category as MaterialCategoryType,
+      title: m.title,
+      description: m.description,
+      fileName: m.fileName,
+      mimeType: m.mimeType,
+      sizeBytes: Number(m.sizeBytes),
+      storageProvider: m.storageProvider,
+      uploadedById: m.uploadedById,
+      signedDownloadUrl,
+      previewUrl: `${signedDownloadUrl}&inline=1`,
+      createdAt: m.createdAt.toISOString(),
+    };
+  }
+
   /**
-   * Lists course materials for a given course.
+   * Lists all materials accessible to the authenticated user across enrolled/assigned courses,
+   * supporting search, course, subject, category, PDF-only filter, and sorting.
    */
+  static async listAccessibleMaterials(
+    actor: AuthenticatedActor,
+    rawQuery: Record<string, unknown>
+  ): Promise<CourseMaterialDto[]> {
+    const where: Prisma.CourseMaterialWhereInput = {};
+
+    if (actor.role === 'STUDENT') {
+      where.course = {
+        enrollments: {
+          some: {
+            studentId: actor.id,
+            status: { in: ['ACTIVE', 'COMPLETED'] },
+          },
+        },
+      };
+    } else if (actor.role === 'TEACHER') {
+      where.course = {
+        teacherAssignments: {
+          some: {
+            teacherId: actor.id,
+            status: 'ACTIVE',
+          },
+        },
+      };
+    }
+
+    if (typeof rawQuery.courseId === 'string' && rawQuery.courseId.trim()) {
+      where.courseId = rawQuery.courseId.trim();
+    }
+    if (typeof rawQuery.subjectId === 'string' && rawQuery.subjectId.trim()) {
+      where.subjectId = rawQuery.subjectId.trim();
+    }
+    if (typeof rawQuery.category === 'string' && rawQuery.category.trim()) {
+      where.category = rawQuery.category.trim() as MaterialCategory;
+    }
+    if (rawQuery.pdfOnly === 'true' || rawQuery.pdfOnly === true) {
+      where.OR = [
+        { mimeType: { contains: 'pdf' } },
+        { fileName: { endsWith: '.pdf' } },
+      ];
+    }
+    if (typeof rawQuery.search === 'string' && rawQuery.search.trim()) {
+      const q = rawQuery.search.trim();
+      where.AND = [
+        {
+          OR: [
+            { title: { contains: q } },
+            { fileName: { contains: q } },
+            { description: { contains: q } },
+          ],
+        },
+      ];
+    }
+
+    const sort = typeof rawQuery.sort === 'string' ? rawQuery.sort : 'newest';
+    const orderBy: Prisma.CourseMaterialOrderByWithRelationInput =
+      sort === 'oldest'
+        ? { createdAt: 'asc' }
+        : sort === 'title_asc'
+        ? { title: 'asc' }
+        : sort === 'size_desc'
+        ? { sizeBytes: 'desc' }
+        : { createdAt: 'desc' };
+
+    const records = await prisma.courseMaterial.findMany({
+      where,
+      include: {
+        course: { select: { code: true, title: true } },
+        subject: { select: { id: true, name: true } },
+      },
+      orderBy,
+      take: 250,
+    });
+
+    return records.map((m) => this.mapMaterial(m, actor.id));
+  }
+
   static async listMaterialsForCourse(
     actor: AuthenticatedActor,
     courseId: string
@@ -25,34 +152,23 @@ export class MaterialsService {
 
     const records = await prisma.courseMaterial.findMany({
       where: { courseId },
+      include: {
+        course: { select: { code: true, title: true } },
+        subject: { select: { id: true, name: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
-    return records.map((m) => ({
-      id: m.id,
-      courseId: m.courseId,
-      lessonId: m.lessonId,
-      title: m.title,
-      description: m.description,
-      fileName: m.fileName,
-      mimeType: m.mimeType,
-      sizeBytes: Number(m.sizeBytes),
-      storageProvider: m.storageProvider,
-      uploadedById: m.uploadedById,
-      signedDownloadUrl: storageAdapter.generateSignedDownloadUrl(m.storageKey, actor.id),
-      createdAt: m.createdAt.toISOString(),
-    }));
+    return records.map((m) => this.mapMaterial(m, actor.id));
   }
 
-  /**
-   * Authorizes, writes the uploaded binary file (`fileBase64`) to disk under `uploads/<storageKey>`,
-   * persists the CourseMaterial record in MySQL, and automatically alerts enrolled students via WhatsApp + Email + In-App.
-   */
   static async createCourseMaterial(
     actor: AuthenticatedActor,
     courseId: string,
     payload: {
       lessonId?: string | null;
+      subjectId?: string | null;
+      category?: MaterialCategoryType;
       title: string;
       description?: string;
       fileName: string;
@@ -75,7 +191,6 @@ export class MaterialsService {
       sizeBytes: payload.sizeBytes,
     });
 
-    // Write actual uploaded binary bytes to local disk if provided by <input type="file" />
     if (payload.fileBase64) {
       storageAdapter.saveUploadedFileBuffer(ticket.storageKey, payload.fileBase64);
     }
@@ -85,6 +200,8 @@ export class MaterialsService {
         data: {
           courseId,
           lessonId: payload.lessonId || null,
+          subjectId: payload.subjectId || null,
+          category: (payload.category || 'NOTES') as MaterialCategory,
           title: payload.title,
           description: payload.description || null,
           fileName: ticket.sanitizedFileName,
@@ -93,6 +210,10 @@ export class MaterialsService {
           storageProvider: ticket.storageProvider,
           storageKey: ticket.storageKey,
           uploadedById: actor.id,
+        },
+        include: {
+          course: { select: { code: true, title: true } },
+          subject: { select: { id: true, name: true } },
         },
       });
 
@@ -104,6 +225,8 @@ export class MaterialsService {
           entityId: mat.id,
           afterDataJson: JSON.stringify({
             courseId,
+            subjectId: mat.subjectId,
+            category: mat.category,
             title: mat.title,
             fileName: mat.fileName,
             sizeBytes: payload.sizeBytes,
@@ -120,24 +243,11 @@ export class MaterialsService {
       courseId,
       eventType: 'STUDY_MATERIAL_UPLOADED',
       title: `New Study Material: ${created.title}`,
-      body: `A new learning material (${created.fileName}) has been uploaded to your course vault. Open Learning Materials to view or download it.`,
+      body: `A new learning material (${created.fileName}) has been uploaded. Open PDF Downloads to view or download it.`,
     });
 
     return {
-      material: {
-        id: created.id,
-        courseId: created.courseId,
-        lessonId: created.lessonId,
-        title: created.title,
-        description: created.description,
-        fileName: created.fileName,
-        mimeType: created.mimeType,
-        sizeBytes: Number(created.sizeBytes),
-        storageProvider: created.storageProvider,
-        uploadedById: created.uploadedById,
-        signedDownloadUrl: storageAdapter.generateSignedDownloadUrl(created.storageKey, actor.id),
-        createdAt: created.createdAt.toISOString(),
-      },
+      material: this.mapMaterial(created, actor.id),
       uploadTicket: {
         uploadToken: ticket.uploadToken,
         expiresAt: ticket.expiresAt,
@@ -145,11 +255,6 @@ export class MaterialsService {
     };
   }
 
-  /**
-   * Verifies course scope, records an audited download event, and returns the real uploaded
-   * binary file (`fileBase64`) (`GET /api/v1/materials/:materialId/download`).
-   * Throws 404 if the binary file does not exist on disk (zero dummy .txt fallback).
-   */
   static async getMaterialDownloadPayload(
     actor: AuthenticatedActor,
     materialId: string
@@ -218,19 +323,17 @@ export class MaterialsService {
     };
   }
 
-  /**
-   * Streams the binary file directly when a signed download URL (`/api/v1/materials/stream?key=...`) is opened.
-   * Strictly throws 404 if the binary file does not exist on disk.
-   */
   static streamSignedMaterial(query: Record<string, unknown>): {
     fileName: string;
     mimeType: string;
     buffer: Buffer;
+    inline: boolean;
   } {
     const key = String(query.key || '');
     const uid = String(query.uid || '');
     const exp = Number(query.exp || 0);
     const sig = String(query.sig || '');
+    const inline = query.inline === '1' || query.inline === 'true';
 
     if (!storageAdapter.verifySignedDownloadUrl(key, uid, exp, sig)) {
       throw ApiError.forbidden('Signed material download link is invalid or expired.');
@@ -260,6 +363,7 @@ export class MaterialsService {
       fileName,
       mimeType: mimeMap[ext] || 'application/octet-stream',
       buffer: diskBuf,
+      inline,
     };
   }
 }

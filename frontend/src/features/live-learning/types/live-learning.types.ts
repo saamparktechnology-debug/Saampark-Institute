@@ -3,6 +3,10 @@ export interface LiveClassItem {
   courseId: string;
   courseCode: string;
   courseTitle: string;
+  subjectId?: string | null;
+  subjectName?: string | null;
+  batchLabel?: string | null;
+  recordingEnabled?: boolean;
   teacherId: string;
   teacherName: string;
   teacherEmail: string;
@@ -32,6 +36,7 @@ export interface LiveRoomJoinTicket {
   participantDisplayName?: string;
   participantEmail?: string;
   token: string;
+  jwtEnabled?: boolean;
   expiresAt: string;
   participantId: string;
 }

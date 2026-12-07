@@ -198,26 +198,58 @@ export class JitsiVideoAdapter {
   public readonly providerName = 'JITSI_MEET' as const;
 
   constructor(
-    private readonly defaultDomain: string = process.env.JITSI_DOMAIN || 'meet.ffmuc.net',
-    private readonly appSecret: string = process.env.JITSI_APP_SECRET || 'saampark_jitsi_room_secret_key'
+    private readonly defaultDomain: string = process.env.JITSI_DOMAIN || 'meet.saampark.edu.in',
+    private readonly appSecret: string = process.env.JITSI_APP_SECRET || ''
   ) {}
 
-  public getEffectiveDomain(): string {
-    const raw = (process.env.JITSI_DOMAIN || this.defaultDomain || 'meet.ffmuc.net')
-      .trim()
-      .replace(/^["']+|["']+$/g, '')
-      .replace(/^https?:\/\//, '')
-      .replace(/\/+$/, '');
-    return raw || 'meet.ffmuc.net';
+  private cleanEnv(raw?: string): string {
+    return (raw || '').trim().replace(/^["']+|["']+$/g, '');
   }
 
+  public getEffectiveDomain(): string {
+    const raw = this.cleanEnv(process.env.JITSI_DOMAIN || this.defaultDomain || 'meet.saampark.edu.in')
+      .replace(/^https?:\/\//, '')
+      .replace(/\/+$/, '');
+    return raw || 'meet.saampark.edu.in';
+  }
+
+  public getAppId(): string {
+    return this.cleanEnv(process.env.JITSI_APP_ID) || 'saampark-lms-jitsi';
+  }
+
+  public getJwtAudience(): string {
+    return this.cleanEnv(process.env.JITSI_JWT_AUD) || 'jitsi';
+  }
+
+  public getEffectiveSecret(): string {
+    return this.cleanEnv(process.env.JITSI_APP_SECRET || this.appSecret);
+  }
+
+  /**
+   * Returns true when Prosody JWT authentication should be attached to Jitsi Meet sessions.
+   * Defaults to true for self-hosted custom domains when JITSI_APP_SECRET is configured,
+   * and false for public servers (meet.ffmuc.net / meet.jit.si) unless explicitly forced.
+   */
+  public isJwtAuthEnabled(): boolean {
+    const explicit = this.cleanEnv(process.env.JITSI_JWT_ENABLED).toLowerCase();
+    if (explicit === 'true') return true;
+    if (explicit === 'false') return false;
+    const domain = this.getEffectiveDomain().toLowerCase();
+    const isPublicFreeServer =
+      domain === 'meet.ffmuc.net' || domain === 'jitsi.riot.im' || domain === 'meet.jit.si';
+    return !isPublicFreeServer && this.getEffectiveSecret().length >= 16;
+  }
+
+  /**
+   * Normalizes room names idempotently (prevents double-prefixing and matches Prosody lowercase room claims).
+   */
   public sanitizeRoomName(rawRoomId: string, courseCode = 'CLASS'): string {
-    const cleanCode = courseCode.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() || 'CLASS';
-    const cleanRoom = rawRoomId.replace(/[^a-zA-Z0-9_-]/g, '');
-    if (cleanRoom.toLowerCase().startsWith('saamparklms')) {
+    const cleanCode = courseCode.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'class';
+    const cleanRoom = rawRoomId.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
+    if (cleanRoom.startsWith('saamparklms_')) {
       return cleanRoom;
     }
-    return `SaamparkLMS_${cleanCode}_${cleanRoom}`;
+    return `saamparklms_${cleanCode}_${cleanRoom}`;
   }
 
   async createRoom(input: CreateLiveRoomInput & { courseCode?: string }): Promise<{
@@ -245,6 +277,7 @@ export class JitsiVideoAdapter {
     }
   ): Promise<{
     token: string;
+    jwtEnabled: boolean;
     expiresAt: string;
     jitsiDomain: string;
     jitsiRoomName: string;
@@ -255,41 +288,55 @@ export class JitsiVideoAdapter {
     const expiresAt = new Date((nowSec + ttl) * 1000).toISOString();
     const jitsiDomain = this.getEffectiveDomain();
     const jitsiRoomName = this.sanitizeRoomName(input.roomId, input.courseCode || 'COURSE');
+    const jwtEnabled = this.isJwtAuthEnabled();
+    const isModerator = input.role === 'host' || input.role === 'co-host';
 
+    const secret = this.getEffectiveSecret() || 'saampark_jitsi_dev_fallback_secret';
     const header = Buffer.from(
       JSON.stringify({ alg: 'HS256', typ: 'JWT' })
     ).toString('base64url');
     const payload = Buffer.from(
       JSON.stringify({
-        iss: 'saampark-lms-jitsi',
+        iss: this.getAppId(),
         sub: jitsiDomain,
-        aud: 'jitsi',
+        aud: this.getJwtAudience(),
         room: jitsiRoomName,
-        moderator: input.role === 'host' || input.role === 'co-host',
+        moderator: isModerator,
         context: {
           user: {
             id: input.userId,
             name: input.displayName || input.role,
             email: input.email || '',
-             affiliation: input.role === 'host' || input.role === 'co-host' ? 'owner' : 'member',
+            affiliation: isModerator ? 'owner' : 'member',
+            moderator: isModerator ? 'true' : 'false',
+          },
+          features: {
+            livestreaming: isModerator,
+            recording: isModerator,
+            'screen-sharing': true,
           },
         },
         iat: nowSec,
-        nbf: nowSec,
+        nbf: nowSec - 30,
         exp: nowSec + ttl,
       })
     ).toString('base64url');
+
     const sig = crypto
-      .createHmac('sha256', this.appSecret)
+      .createHmac('sha256', secret)
       .update(`${header}.${payload}`)
       .digest('base64url');
+    const token = `${header}.${payload}.${sig}`;
 
     return {
-      token: `${header}.${payload}.${sig}`,
+      token,
+      jwtEnabled,
       expiresAt,
       jitsiDomain,
       jitsiRoomName,
-      embedUrl: `https://${jitsiDomain}/${jitsiRoomName}`,
+      embedUrl: jwtEnabled
+        ? `https://${jitsiDomain}/${jitsiRoomName}?jwt=${encodeURIComponent(token)}`
+        : `https://${jitsiDomain}/${jitsiRoomName}`,
     };
   }
 }

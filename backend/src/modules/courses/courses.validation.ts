@@ -27,7 +27,19 @@ export const createCourseValidation = {
       .regex(/^[a-z0-9-]+$/, 'Slug must contain only lowercase letters, numbers, and hyphens'),
     shortDescription: z.string().trim().min(10).max(500),
     description: z.string().trim().min(20),
-    thumbnailUrl: z.string().url().optional().nullable(),
+    thumbnailUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (val) => !val || val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/api/v1/courses/covers/'),
+        'thumbnailUrl must be a valid URL or uploaded cover path'
+      )
+      .optional()
+      .nullable(),
+    coverImageBase64: z.string().max(10 * 1024 * 1024).optional().nullable(),
+    coverImageFileName: z.string().trim().max(255).optional().nullable(),
+    coverImageMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']).optional().nullable(),
     level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).default('INTERMEDIATE'),
     language: z.string().trim().min(2).max(64).default('English'),
     basePrice: z.number().nonnegative('Course basePrice must be non-negative'),
@@ -138,5 +150,16 @@ export const replyCourseDoubtValidation = {
   }),
   body: z.object({
     message: z.string().trim().min(2).max(2000),
+  }),
+};
+
+export const updateCourseCoverValidation = {
+  params: z.object({
+    courseId: z.string().uuid('Valid courseId UUID is required'),
+  }),
+  body: z.object({
+    coverImageBase64: z.string().min(20, 'Valid image data is required').max(10 * 1024 * 1024),
+    coverImageFileName: z.string().trim().min(1).max(255),
+    coverImageMimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
   }),
 };

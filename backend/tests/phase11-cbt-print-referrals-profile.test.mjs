@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(__dirname, '..');
-const frontendRoot = path.resolve(__dirname, '../../extracted_frontend');
+const frontendRoot = path.resolve(__dirname, '../../frontend');
 
 test('Phase 11.1: Standard High-Level CBT Examination Engine & Dynamic Question Bank Builder', () => {
   const examsBackend = fs.readFileSync(

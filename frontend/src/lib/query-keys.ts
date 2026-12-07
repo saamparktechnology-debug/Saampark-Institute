@@ -13,6 +13,8 @@ export const queryKeys = {
     all: ['dashboards'] as const,
     admin: () => [...queryKeys.dashboards.all, 'admin'] as const,
     student: () => [...queryKeys.dashboards.all, 'student'] as const,
+    studentPerformance: (filters?: Record<string, unknown>) =>
+      [...queryKeys.dashboards.all, 'student-performance', filters ?? {}] as const,
     teacher: () => [...queryKeys.dashboards.all, 'teacher'] as const,
     support: () => [...queryKeys.dashboards.all, 'support'] as const,
   },
@@ -23,6 +25,8 @@ export const queryKeys = {
       [...queryKeys.courses.all, 'list', filters ?? {}] as const,
     detail: (courseId: string) => [...queryKeys.courses.all, 'detail', courseId] as const,
     materials: (courseId: string) => [...queryKeys.courses.all, 'materials', courseId] as const,
+    materialsLibrary: (filters?: Record<string, unknown>) =>
+      [...queryKeys.courses.all, 'materials-library', filters ?? {}] as const,
     teacherStudents: () => [...queryKeys.courses.all, 'teacher-students'] as const,
   },
   enrollments: {
@@ -71,12 +75,48 @@ export const queryKeys = {
     supportAgents: () => [...queryKeys.operations.all, 'support-agents'] as const,
     supportContextLookup: () => [...queryKeys.operations.all, 'support-context-lookup'] as const,
     supportReports: () => [...queryKeys.operations.all, 'support-reports'] as const,
-    notifications: () => [...queryKeys.operations.all, 'notifications'] as const,
+    notifications: (filters?: Record<string, unknown>) =>
+      [...queryKeys.operations.all, 'notifications', filters ?? {}] as const,
+    announcements: (filters?: Record<string, unknown>) =>
+      [...queryKeys.operations.all, 'announcements', filters ?? {}] as const,
     omnichannelSettings: () => [...queryKeys.operations.all, 'omnichannel-settings'] as const,
     deliveryLogs: () => [...queryKeys.operations.all, 'delivery-logs'] as const,
     calendarEvents: () => [...queryKeys.operations.all, 'calendar-events'] as const,
     profile: () => [...queryKeys.operations.all, 'profile'] as const,
     rbacMatrix: () => [...queryKeys.operations.all, 'rbac-matrix'] as const,
+  },
+  aiDoubts: {
+    all: ['ai-doubts'] as const,
+    status: () => [...queryKeys.aiDoubts.all, 'status'] as const,
+    conversations: (filters?: Record<string, unknown>) =>
+      [...queryKeys.aiDoubts.all, 'conversations', filters ?? {}] as const,
+    detail: (conversationId: string) =>
+      [...queryKeys.aiDoubts.all, 'detail', conversationId] as const,
+  },
+  doubts: {
+    all: ['doubts'] as const,
+    list: (filters?: Record<string, unknown>) =>
+      [...queryKeys.doubts.all, 'list', filters ?? {}] as const,
+    stats: () => [...queryKeys.doubts.all, 'stats'] as const,
+  },
+  questionBank: {
+    all: ['question-bank'] as const,
+    list: (filters?: Record<string, unknown>) =>
+      [...queryKeys.questionBank.all, 'list', filters ?? {}] as const,
+  },
+  lessonPlanner: {
+    all: ['lesson-planner'] as const,
+    list: (filters?: Record<string, unknown>) =>
+      [...queryKeys.lessonPlanner.all, 'list', filters ?? {}] as const,
+  },
+  masterData: {
+    all: ['master-data'] as const,
+    subjects: (filters?: Record<string, unknown>) =>
+      [...queryKeys.masterData.all, 'subjects', filters ?? {}] as const,
+    chapters: (subjectId: string) =>
+      [...queryKeys.masterData.all, 'chapters', subjectId] as const,
+    topics: (chapterId: string) =>
+      [...queryKeys.masterData.all, 'topics', chapterId] as const,
   },
   system: {
     all: ['system'] as const,

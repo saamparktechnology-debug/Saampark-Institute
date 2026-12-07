@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import React, { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { RolePanelShell } from '@/features/dashboards/components/RolePanelShell';
+import React, { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { RolePanelShell } from "@/features/dashboards/components/RolePanelShell";
 import {
   useActiveTeachersQuery,
   useAssignTeacherMutation,
@@ -22,22 +22,32 @@ import {
   useEnrollmentsListQuery,
   useInitiateEnrollmentMutation,
   useToggleLessonCompleteMutation,
+  useUpdateCourseCoverMutation,
   useUpdateCourseStatusMutation,
   useUpdateUserStatusMutation,
   useUsersListQuery,
-} from '../hooks/courses.hook';
-import { RazorpayInstallmentPayButton } from '@/features/finance/components/RazorpayCheckoutModal';
+} from "../hooks/courses.hook";
+import { RazorpayInstallmentPayButton } from "@/features/finance/components/RazorpayCheckoutModal";
 import {
   MaterialFileUploadZone,
   triggerMaterialBinaryDownload,
-} from './MaterialFileUploadZone';
-import Link from 'next/link';
-import { CourseDoubtsForumSection, StudentCourseOnboardingWizardCard } from './CourseExtendedRoleViews';
+} from "./MaterialFileUploadZone";
+import Link from "next/link";
+import {
+  CourseDoubtsForumSection,
+  StudentCourseOnboardingWizardCard,
+} from "./CourseExtendedRoleViews";
+import {
+  CourseCoverImage,
+  CourseCoverUploadInput,
+  CourseCoverUploadPayload,
+  QuickChangeCoverButton,
+} from "./CourseCoverImage";
 import {
   COURSE_LEVEL_OPTIONS,
   LESSON_CONTENT_TYPES,
   TEACHER_ASSIGNMENT_ROLES,
-} from '../courses.constant';
+} from "../courses.constant";
 import {
   BookOpen,
   Plus,
@@ -52,26 +62,26 @@ import {
   CreditCard,
   Layers,
   Users,
-} from 'lucide-react';
+} from "lucide-react";
 
 // ----------------------------------------------------------------------------
 // ZOD SCHEMAS FOR ALL PHASE 2 FORMS
 // ----------------------------------------------------------------------------
 
 const createCategorySchema = z.object({
-  name: z.string().trim().min(2, 'Category name is required').max(120),
+  name: z.string().trim().min(2, "Category name is required").max(120),
   slug: z
     .string()
     .trim()
     .min(2)
     .max(140)
-    .regex(/^[a-z0-9-]+$/, 'Lowercase letters, numbers, and hyphens only'),
+    .regex(/^[a-z0-9-]+$/, "Lowercase letters, numbers, and hyphens only"),
   description: z.string().trim().max(1000).optional(),
 });
 type CreateCategoryValues = z.infer<typeof createCategorySchema>;
 
 const createCourseFormSchema = z.object({
-  categoryId: z.string().uuid('Select a category from the database'),
+  categoryId: z.string().uuid("Select a category from the database"),
   code: z.string().trim().min(2).max(32),
   title: z.string().trim().min(3).max(200),
   slug: z
@@ -79,11 +89,11 @@ const createCourseFormSchema = z.object({
     .trim()
     .min(3)
     .max(220)
-    .regex(/^[a-z0-9-]+$/, 'Lowercase letters, numbers, and hyphens only'),
+    .regex(/^[a-z0-9-]+$/, "Lowercase letters, numbers, and hyphens only"),
   shortDescription: z.string().trim().min(10).max(500),
   description: z.string().trim().min(20),
-  level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']),
-  language: z.string().trim().min(2).default('English'),
+  level: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]),
+  language: z.string().trim().min(2).default("English"),
   basePrice: z.coerce.number().nonnegative(),
   minAttendancePercent: z.coerce.number().min(0).max(100),
   minPassMarksPercent: z.coerce.number().min(0).max(100),
@@ -91,15 +101,15 @@ const createCourseFormSchema = z.object({
 type CreateCourseFormValues = z.infer<typeof createCourseFormSchema>;
 
 const assignTeacherSchema = z.object({
-  teacherId: z.string().uuid('Select an active teacher'),
-  assignmentRole: z.enum(['PRIMARY', 'CO_INSTRUCTOR', 'TEACHING_ASSISTANT']),
+  teacherId: z.string().uuid("Select an active teacher"),
+  assignmentRole: z.enum(["PRIMARY", "CO_INSTRUCTOR", "TEACHING_ASSISTANT"]),
   revenueSharePercent: z.coerce.number().min(0).max(100),
 });
 type AssignTeacherValues = z.infer<typeof assignTeacherSchema>;
 
 const createPlanSchema = z.object({
   name: z.string().trim().min(2).max(120),
-  planType: z.enum(['FULL', 'INSTALLMENT']),
+  planType: z.enum(["FULL", "INSTALLMENT"]),
   installmentCount: z.coerce.number().int().min(1).max(24),
   totalAmount: z.coerce.number().positive(),
   gracePeriodDays: z.coerce.number().int().min(0).max(30),
@@ -114,9 +124,9 @@ const createSectionSchema = z.object({
 type CreateSectionValues = z.infer<typeof createSectionSchema>;
 
 const createLessonSchema = z.object({
-  sectionId: z.string().uuid('Select a curriculum section'),
+  sectionId: z.string().uuid("Select a curriculum section"),
   title: z.string().trim().min(2).max(200),
-  contentType: z.enum(['VIDEO', 'DOCUMENT', 'QUIZ', 'LIVE_SESSION']),
+  contentType: z.enum(["VIDEO", "DOCUMENT", "QUIZ", "LIVE_SESSION"]),
   durationSeconds: z.coerce.number().int().min(0),
   sortOrder: z.coerce.number().int().min(1),
   isPreview: z.boolean().default(false),
@@ -128,7 +138,7 @@ const createUserSchema = z.object({
   email: z.string().trim().email(),
   phone: z.string().trim().min(8).max(24).optional(),
   password: z.string().min(8),
-  role: z.enum(['ADMIN', 'STUDENT', 'TEACHER', 'SUPPORT']),
+  role: z.enum(["ADMIN", "STUDENT", "TEACHER", "SUPPORT"]),
   specialization: z.string().trim().max(255).optional(),
   defaultRevenueSharePercent: z.coerce.number().min(0).max(100).optional(),
   department: z.string().trim().max(64).optional(),
@@ -139,8 +149,8 @@ function slugifyTitle(val: string): string {
   return val
     .toLowerCase()
     .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 // ============================================================================
@@ -148,7 +158,8 @@ function slugifyTitle(val: string): string {
 // ============================================================================
 
 export function AdminCoursesView() {
-  const { data: categories = [], isLoading: catsLoading } = useCategoriesQuery();
+  const { data: categories = [], isLoading: catsLoading } =
+    useCategoriesQuery();
   const { data: teachers = [] } = useActiveTeachersQuery();
   const {
     data: coursesData,
@@ -158,13 +169,17 @@ export function AdminCoursesView() {
     refetch,
   } = useCoursesListQuery();
 
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const { data: selectedCourseDetail } = useCourseDetailQuery(selectedCourseId);
-  const { data: courseMaterials = [] } = useCourseMaterialsQuery(selectedCourseId);
+  const { data: courseMaterials = [] } =
+    useCourseMaterialsQuery(selectedCourseId);
   const downloadMaterialMutation = useDownloadMaterialMutation();
 
   const createCategoryMutation = useCreateCategoryMutation();
   const createCourseMutation = useCreateCourseMutation();
+  const updateCoverMutation = useUpdateCourseCoverMutation();
+  const [newCourseCover, setNewCourseCover] =
+    useState<CourseCoverUploadPayload | null>(null);
   const updateStatusMutation = useUpdateCourseStatusMutation();
   const assignTeacherMutation = useAssignTeacherMutation();
   const createPlanMutation = useCreatePaymentPlanTemplateMutation();
@@ -174,15 +189,15 @@ export function AdminCoursesView() {
   // Category Form
   const categoryForm = useForm<CreateCategoryValues>({
     resolver: zodResolver(createCategorySchema),
-    defaultValues: { name: '', slug: '', description: '' },
+    defaultValues: { name: "", slug: "", description: "" },
   });
 
   // Course Form
   const courseForm = useForm<CreateCourseFormValues>({
     resolver: zodResolver(createCourseFormSchema),
     defaultValues: {
-      level: 'INTERMEDIATE',
-      language: 'English',
+      level: "INTERMEDIATE",
+      language: "English",
       basePrice: 12000,
       minAttendancePercent: 75,
       minPassMarksPercent: 50,
@@ -193,7 +208,7 @@ export function AdminCoursesView() {
   const teacherAssignForm = useForm<AssignTeacherValues>({
     resolver: zodResolver(assignTeacherSchema),
     defaultValues: {
-      assignmentRole: 'PRIMARY',
+      assignmentRole: "PRIMARY",
       revenueSharePercent: 30,
     },
   });
@@ -202,8 +217,8 @@ export function AdminCoursesView() {
   const planForm = useForm<CreatePlanValues>({
     resolver: zodResolver(createPlanSchema),
     defaultValues: {
-      name: '3-Month Equal Installment Plan',
-      planType: 'INSTALLMENT',
+      name: "3-Month Equal Installment Plan",
+      planType: "INSTALLMENT",
       installmentCount: 3,
       totalAmount: 12000,
       gracePeriodDays: 5,
@@ -219,7 +234,7 @@ export function AdminCoursesView() {
   const lessonForm = useForm<CreateLessonValues>({
     resolver: zodResolver(createLessonSchema),
     defaultValues: {
-      contentType: 'VIDEO',
+      contentType: "VIDEO",
       durationSeconds: 1800,
       sortOrder: 1,
       isPreview: true,
@@ -237,18 +252,19 @@ export function AdminCoursesView() {
         {/* STEP 1: CREATE COURSE CATEGORY UI */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
           <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-            <FolderPlus className="w-4 h-4 text-cyan-500" /> 1. Course Categories (`GET/POST /api/v1/courses/categories`)
+            <FolderPlus className="w-4 h-4 text-cyan-500" /> 1. Course
+            Categories
           </h2>
           <p className="text-xs text-slate-500 mb-4">
-            Create a category first so courses can be organized in the catalog. Existing categories in MySQL:{' '}
-            <strong>{categories.length}</strong>
+            Create a category first so courses can be organized in the catalog.
+            Existing categories in MySQL: <strong>{categories.length}</strong>
           </p>
 
           <form
             onSubmit={categoryForm.handleSubmit((vals) =>
               createCategoryMutation.mutate(vals, {
                 onSuccess: () => categoryForm.reset(),
-              })
+              }),
             )}
             className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4"
           >
@@ -256,9 +272,9 @@ export function AdminCoursesView() {
               <input
                 type="text"
                 placeholder="Category Name (e.g. Data Science)"
-                {...categoryForm.register('name', {
+                {...categoryForm.register("name", {
                   onChange: (e) =>
-                    categoryForm.setValue('slug', slugifyTitle(e.target.value)),
+                    categoryForm.setValue("slug", slugifyTitle(e.target.value)),
                 })}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
@@ -273,7 +289,7 @@ export function AdminCoursesView() {
               <input
                 type="text"
                 placeholder="Slug (e.g. data-science)"
-                {...categoryForm.register('slug')}
+                {...categoryForm.register("slug")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
               {categoryForm.formState.errors.slug && (
@@ -287,7 +303,7 @@ export function AdminCoursesView() {
               <input
                 type="text"
                 placeholder="Description (optional)"
-                {...categoryForm.register('description')}
+                {...categoryForm.register("description")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
             </div>
@@ -297,7 +313,9 @@ export function AdminCoursesView() {
               disabled={createCategoryMutation.isPending}
               className="py-2 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-500 to-emerald-500"
             >
-              {createCategoryMutation.isPending ? 'Creating Category...' : '+ Create Category'}
+              {createCategoryMutation.isPending
+                ? "Creating Category..."
+                : "+ Create Category"}
             </button>
           </form>
 
@@ -318,28 +336,34 @@ export function AdminCoursesView() {
         {/* STEP 2: CREATE COURSE UI */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
           <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-emerald-500" /> 2. Create New Course (`POST /api/v1/courses`)
+            <Plus className="w-4 h-4 text-emerald-500" /> 2. Create New Course
           </h2>
           <p className="text-xs text-slate-500 mb-4">
-            Creates the course in `DRAFT` status along with an automatic `FULL` payment plan template.
+            Creates the course in `DRAFT` status along with an automatic `FULL`
+            payment plan template.
           </p>
 
           <form
             onSubmit={courseForm.handleSubmit((vals) =>
-              createCourseMutation.mutate(vals, {
-                onSuccess: () => courseForm.reset(),
-              })
+              createCourseMutation.mutate(
+                { ...vals, ...(newCourseCover || {}) },
+                {
+                  onSuccess: () => courseForm.reset(),
+                },
+              ),
             )}
             className="grid grid-cols-1 md:grid-cols-3 gap-4"
           >
             <div>
-              <label className="block text-xs font-semibold mb-1">Category</label>
+              <label className="block text-xs font-semibold mb-1">
+                Category
+              </label>
               <select
-                {...courseForm.register('categoryId')}
+                {...courseForm.register("categoryId")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               >
                 <option value="">
-                  {catsLoading ? 'Loading categories...' : 'Select Category'}
+                  {catsLoading ? "Loading categories..." : "Select Category"}
                 </option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -355,64 +379,76 @@ export function AdminCoursesView() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">Course Code</label>
+              <label className="block text-xs font-semibold mb-1">
+                Course Code
+              </label>
               <input
                 type="text"
                 placeholder="e.g. PHYS-402"
-                {...courseForm.register('code')}
+                {...courseForm.register("code")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">Base Price (INR ₹)</label>
+              <label className="block text-xs font-semibold mb-1">
+                Base Price (INR ₹)
+              </label>
               <input
                 type="number"
                 step="0.01"
-                {...courseForm.register('basePrice')}
+                {...courseForm.register("basePrice")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold mb-1">Course Title</label>
+              <label className="block text-xs font-semibold mb-1">
+                Course Title
+              </label>
               <input
                 type="text"
                 placeholder="e.g. Relativistic Electrodynamics"
-                {...courseForm.register('title', {
+                {...courseForm.register("title", {
                   onChange: (e) =>
-                    courseForm.setValue('slug', slugifyTitle(e.target.value)),
+                    courseForm.setValue("slug", slugifyTitle(e.target.value)),
                 })}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">URL Slug</label>
+              <label className="block text-xs font-semibold mb-1">
+                URL Slug
+              </label>
               <input
                 type="text"
                 placeholder="relativistic-electrodynamics"
-                {...courseForm.register('slug')}
+                {...courseForm.register("slug")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
             </div>
 
             <div className="md:col-span-3">
-              <label className="block text-xs font-semibold mb-1">Short Description</label>
+              <label className="block text-xs font-semibold mb-1">
+                Short Description
+              </label>
               <input
                 type="text"
                 placeholder="1-sentence summary shown on course cards"
-                {...courseForm.register('shortDescription')}
+                {...courseForm.register("shortDescription")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
             </div>
 
             <div className="md:col-span-3">
-              <label className="block text-xs font-semibold mb-1">Full Syllabus Description</label>
+              <label className="block text-xs font-semibold mb-1">
+                Full Syllabus Description
+              </label>
               <textarea
                 rows={2}
                 placeholder="Detailed course overview and learning outcomes..."
-                {...courseForm.register('description')}
+                {...courseForm.register("description")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
             </div>
@@ -420,7 +456,7 @@ export function AdminCoursesView() {
             <div>
               <label className="block text-xs font-semibold mb-1">Level</label>
               <select
-                {...courseForm.register('level')}
+                {...courseForm.register("level")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               >
                 {COURSE_LEVEL_OPTIONS.map((opt) => (
@@ -432,11 +468,20 @@ export function AdminCoursesView() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1">Min Attendance %</label>
+              <label className="block text-xs font-semibold mb-1">
+                Min Attendance %
+              </label>
               <input
                 type="number"
-                {...courseForm.register('minAttendancePercent')}
+                {...courseForm.register("minAttendancePercent")}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <CourseCoverUploadInput
+                value={newCourseCover}
+                onChange={setNewCourseCover}
               />
             </div>
 
@@ -446,7 +491,9 @@ export function AdminCoursesView() {
                 disabled={createCourseMutation.isPending}
                 className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-cyan-500"
               >
-                {createCourseMutation.isPending ? 'Saving Course...' : '+ Create Course'}
+                {createCourseMutation.isPending
+                  ? "Saving Course..."
+                  : "+ Create Course"}
               </button>
             </div>
           </form>
@@ -455,9 +502,7 @@ export function AdminCoursesView() {
         {/* STEP 3: COURSES DIRECTORY + CONFIGURE DRAWER TRIGGER */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold">
-              3. Database Courses (`GET /api/v1/courses`) — Click &quot;Configure Course&quot; to Assign Teachers, Plans, Curriculum & Upload Files
-            </h2>
+            <h2 className="text-sm font-bold">3. Database Courses</h2>
             <button
               type="button"
               onClick={() => void refetch()}
@@ -467,11 +512,14 @@ export function AdminCoursesView() {
             </button>
           </div>
 
-          {coursesLoading && <p className="text-xs text-slate-500">Loading courses from MySQL...</p>}
+          {coursesLoading && (
+            <p className="text-xs text-slate-500">Loading courses...</p>
+          )}
           {isError && (
             <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-500 flex items-center gap-2">
               <AlertOctagon className="w-4 h-4" />
-              {(error as { message?: string })?.message || 'Failed to load courses from API.'}
+              {(error as { message?: string })?.message ||
+                "Failed to load courses from API."}
             </div>
           )}
 
@@ -482,8 +530,8 @@ export function AdminCoursesView() {
                   key={course.id}
                   className={`p-4 rounded-xl border ${
                     selectedCourseId === course.id
-                      ? 'border-cyan-500 bg-cyan-500/5'
-                      : 'border-slate-200 dark:border-slate-800'
+                      ? "border-cyan-500 bg-cyan-500/5"
+                      : "border-slate-200 dark:border-slate-800"
                   } flex flex-col md:flex-row md:items-center justify-between gap-4`}
                 >
                   <div>
@@ -494,25 +542,31 @@ export function AdminCoursesView() {
                       <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[11px] font-bold">
                         {course.status}
                       </span>
-                      <span className="text-xs text-slate-500">{course.category.name}</span>
+                      <span className="text-xs text-slate-500">
+                        {course.category.name}
+                      </span>
                     </div>
                     <h3 className="text-sm font-bold mt-1">{course.title}</h3>
-                    <p className="text-xs text-slate-500">{course.shortDescription}</p>
+                    <p className="text-xs text-slate-500">
+                      {course.shortDescription}
+                    </p>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Assigned Teachers:{' '}
+                      Assigned Teachers:{" "}
                       {course.assignedTeachers.length === 0
-                        ? 'None assigned'
+                        ? "None assigned"
                         : course.assignedTeachers
                             .map(
                               (t) =>
-                                `${t.fullName} (${t.assignmentRole} • ${t.revenueSharePercent}%)`
+                                `${t.fullName} (${t.assignmentRole} • ${t.revenueSharePercent}%)`,
                             )
-                            .join(', ')}
+                            .join(", ")}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <span className="text-sm font-extrabold mr-2">₹{course.basePrice}</span>
+                    <span className="text-sm font-extrabold mr-2">
+                      ₹{course.basePrice}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setSelectedCourseId(course.id)}
@@ -520,13 +574,13 @@ export function AdminCoursesView() {
                     >
                       Configure Course
                     </button>
-                    {course.status !== 'PUBLISHED' && (
+                    {course.status !== "PUBLISHED" && (
                       <button
                         type="button"
                         onClick={() =>
                           updateStatusMutation.mutate({
                             courseId: course.id,
-                            status: 'PUBLISHED',
+                            status: "PUBLISHED",
                           })
                         }
                         className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white"
@@ -547,19 +601,20 @@ export function AdminCoursesView() {
             {/* Multi-Teacher Assignment Card (C-026, C-029) */}
             <div className="rounded-2xl border border-cyan-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-cyan-400" /> Assign Teacher to {selectedCourseDetail.code} (`POST /api/v1/courses/:id/teachers`)
+                <UserPlus className="w-4 h-4 text-cyan-400" /> Assign Teacher to{" "}
+                {selectedCourseDetail.code}
               </h3>
               <form
                 onSubmit={teacherAssignForm.handleSubmit((vals) =>
                   assignTeacherMutation.mutate({
                     courseId: selectedCourseDetail.id,
                     ...vals,
-                  })
+                  }),
                 )}
                 className="grid grid-cols-1 sm:grid-cols-3 gap-3"
               >
                 <select
-                  {...teacherAssignForm.register('teacherId')}
+                  {...teacherAssignForm.register("teacherId")}
                   className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 >
                   <option value="">Select Active Teacher</option>
@@ -571,7 +626,7 @@ export function AdminCoursesView() {
                 </select>
 
                 <select
-                  {...teacherAssignForm.register('assignmentRole')}
+                  {...teacherAssignForm.register("assignmentRole")}
                   className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 >
                   {TEACHER_ASSIGNMENT_ROLES.map((r) => (
@@ -586,7 +641,7 @@ export function AdminCoursesView() {
                     type="number"
                     step="0.5"
                     placeholder="Rev Share %"
-                    {...teacherAssignForm.register('revenueSharePercent')}
+                    {...teacherAssignForm.register("revenueSharePercent")}
                     className="w-24 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                   />
                   <button
@@ -601,7 +656,10 @@ export function AdminCoursesView() {
 
               <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
                 {selectedCourseDetail.assignedTeachers.map((at) => (
-                  <div key={at.assignmentId} className="flex justify-between py-1">
+                  <div
+                    key={at.assignmentId}
+                    className="flex justify-between py-1"
+                  >
                     <span>
                       <strong>{at.fullName}</strong> ({at.assignmentRole})
                     </span>
@@ -616,25 +674,26 @@ export function AdminCoursesView() {
             {/* Installment Payment Plan Builder Card (C-009, C-027) */}
             <div className="rounded-2xl border border-emerald-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-emerald-400" /> Add Installment Plan Template (`POST /api/v1/courses/:id/payment-plans`)
+                <CreditCard className="w-4 h-4 text-emerald-400" /> Add
+                Installment Plan Template
               </h3>
               <form
                 onSubmit={planForm.handleSubmit((vals) =>
                   createPlanMutation.mutate({
                     courseId: selectedCourseDetail.id,
                     ...vals,
-                  })
+                  }),
                 )}
                 className="grid grid-cols-1 sm:grid-cols-2 gap-3"
               >
                 <input
                   type="text"
                   placeholder="Plan Name"
-                  {...planForm.register('name')}
+                  {...planForm.register("name")}
                   className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
                 <select
-                  {...planForm.register('planType')}
+                  {...planForm.register("planType")}
                   className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 >
                   <option value="INSTALLMENT">INSTALLMENT Plan</option>
@@ -643,20 +702,20 @@ export function AdminCoursesView() {
                 <input
                   type="number"
                   placeholder="Installment Count (e.g. 3)"
-                  {...planForm.register('installmentCount')}
+                  {...planForm.register("installmentCount")}
                   className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
                 <input
                   type="number"
                   step="0.01"
                   placeholder="Total Amount INR"
-                  {...planForm.register('totalAmount')}
+                  {...planForm.register("totalAmount")}
                   className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
                 <input
                   type="number"
                   placeholder="Grace Period Days (e.g. 5)"
-                  {...planForm.register('gracePeriodDays')}
+                  {...planForm.register("gracePeriodDays")}
                   className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
                 <button
@@ -672,7 +731,8 @@ export function AdminCoursesView() {
                 {selectedCourseDetail.paymentPlanTemplates.map((pt) => (
                   <div key={pt.id} className="flex justify-between py-1">
                     <span>
-                      <strong>{pt.name}</strong> ({pt.planType} • {pt.installmentCount}x)
+                      <strong>{pt.name}</strong> ({pt.planType} •{" "}
+                      {pt.installmentCount}x)
                     </span>
                     <span className="font-mono">₹{pt.totalAmount}</span>
                   </div>
@@ -683,7 +743,8 @@ export function AdminCoursesView() {
             {/* Curriculum Sections & Lessons Builder (Admin / Teacher) */}
             <div className="lg:col-span-2 rounded-2xl border border-violet-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <Layers className="w-4 h-4 text-violet-400" /> Curriculum Sections & Lessons for {selectedCourseDetail.title}
+                <Layers className="w-4 h-4 text-violet-400" /> Curriculum
+                Sections & Lessons for {selectedCourseDetail.title}
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -691,8 +752,8 @@ export function AdminCoursesView() {
                   onSubmit={sectionForm.handleSubmit((vals) =>
                     createSectionMutation.mutate(
                       { courseId: selectedCourseDetail.id, ...vals },
-                      { onSuccess: () => sectionForm.reset() }
-                    )
+                      { onSuccess: () => sectionForm.reset() },
+                    ),
                   )}
                   className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5"
                 >
@@ -700,14 +761,14 @@ export function AdminCoursesView() {
                   <input
                     type="text"
                     placeholder="Section Title (e.g. Module 2: Quantum Entanglement)"
-                    {...sectionForm.register('title')}
+                    {...sectionForm.register("title")}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   />
                   <div className="flex gap-2">
                     <input
                       type="number"
                       placeholder="Order"
-                      {...sectionForm.register('sortOrder')}
+                      {...sectionForm.register("sortOrder")}
                       className="w-24 px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                     />
                     <button
@@ -724,15 +785,15 @@ export function AdminCoursesView() {
                   onSubmit={lessonForm.handleSubmit((vals) =>
                     createLessonMutation.mutate(
                       { courseId: selectedCourseDetail.id, ...vals },
-                      { onSuccess: () => lessonForm.reset() }
-                    )
+                      { onSuccess: () => lessonForm.reset() },
+                    ),
                   )}
                   className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5"
                 >
                   <p className="text-xs font-bold">Add Lesson to Section</p>
                   <div className="grid grid-cols-2 gap-2">
                     <select
-                      {...lessonForm.register('sectionId')}
+                      {...lessonForm.register("sectionId")}
                       className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                     >
                       <option value="">Select Section</option>
@@ -743,7 +804,7 @@ export function AdminCoursesView() {
                       ))}
                     </select>
                     <select
-                      {...lessonForm.register('contentType')}
+                      {...lessonForm.register("contentType")}
                       className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                     >
                       {LESSON_CONTENT_TYPES.map((ct) => (
@@ -756,12 +817,15 @@ export function AdminCoursesView() {
                   <input
                     type="text"
                     placeholder="Lesson Title"
-                    {...lessonForm.register('title')}
+                    {...lessonForm.register("title")}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   />
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <label className="flex items-center gap-1.5">
-                      <input type="checkbox" {...lessonForm.register('isPreview')} />
+                      <input
+                        type="checkbox"
+                        {...lessonForm.register("isPreview")}
+                      />
                       Free Preview Lesson
                     </label>
                     <button
@@ -775,36 +839,38 @@ export function AdminCoursesView() {
                 </form>
               </div>
 
-              {selectedCourseDetail.sections && selectedCourseDetail.sections.length > 0 && (
-                <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                  {selectedCourseDetail.sections.map((sec) => (
-                    <div
-                      key={sec.id}
-                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs"
-                    >
-                      <p className="font-bold">
-                        Section {sec.sortOrder}: {sec.title}
-                      </p>
-                      <ul className="mt-1.5 space-y-1 pl-4 list-disc text-slate-500">
-                        {sec.lessons.map((l) => (
-                          <li key={l.id}>
-                            {l.title} ({l.contentType}) —{' '}
-                            <span className="text-cyan-400">
-                              {l.isPreview ? 'Free Preview' : 'Enrolled Only'}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {selectedCourseDetail.sections &&
+                selectedCourseDetail.sections.length > 0 && (
+                  <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                    {selectedCourseDetail.sections.map((sec) => (
+                      <div
+                        key={sec.id}
+                        className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs"
+                      >
+                        <p className="font-bold">
+                          Section {sec.sortOrder}: {sec.title}
+                        </p>
+                        <ul className="mt-1.5 space-y-1 pl-4 list-disc text-slate-500">
+                          {sec.lessons.map((l) => (
+                            <li key={l.id}>
+                              {l.title} ({l.contentType}) —{" "}
+                              <span className="text-cyan-400">
+                                {l.isPreview ? "Free Preview" : "Enrolled Only"}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                )}
             </div>
 
             {/* Admin Course Material File Uploader */}
             <div className="lg:col-span-2 rounded-2xl border border-indigo-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <Upload className="w-4 h-4 text-indigo-400" /> Upload Course Study Material File (`POST /api/v1/materials/courses/:courseId`)
+                <Upload className="w-4 h-4 text-indigo-400" /> Upload Course
+                Study Material File
               </h3>
               <MaterialFileUploadZone
                 courseId={selectedCourseDetail.id}
@@ -813,7 +879,9 @@ export function AdminCoursesView() {
 
               {courseMaterials.length > 0 && (
                 <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                  <p className="text-xs font-bold">Uploaded Files ({courseMaterials.length}):</p>
+                  <p className="text-xs font-bold">
+                    Uploaded Files ({courseMaterials.length}):
+                  </p>
                   {courseMaterials.map((m) => (
                     <div
                       key={m.id}
@@ -827,7 +895,8 @@ export function AdminCoursesView() {
                         type="button"
                         onClick={() =>
                           downloadMaterialMutation.mutate(m.id, {
-                            onSuccess: (payload) => triggerMaterialBinaryDownload(payload),
+                            onSuccess: (payload) =>
+                              triggerMaterialBinaryDownload(payload),
                           })
                         }
                         className="px-3 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 font-bold flex items-center gap-1 cursor-pointer"
@@ -851,16 +920,16 @@ export function AdminCoursesView() {
 // ============================================================================
 
 export function AdminUsersDirectoryView() {
-  const [roleFilter, setRoleFilter] = useState<string>('');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [editingUserId, setEditingUserId] = useState<string>('');
-  const [editingFullName, setEditingFullName] = useState<string>('');
+  const [roleFilter, setRoleFilter] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [editingUserId, setEditingUserId] = useState<string>("");
+  const [editingFullName, setEditingFullName] = useState<string>("");
   const [nameSavedBanner, setNameSavedBanner] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const r = params.get('role');
+      const r = params.get("role");
       if (r) setRoleFilter(r.toUpperCase());
     }
   }, []);
@@ -876,8 +945,8 @@ export function AdminUsersDirectoryView() {
   const userForm = useForm<CreateUserValues>({
     resolver: zodResolver(createUserSchema),
     defaultValues: {
-      role: 'TEACHER',
-      password: 'Password123!',
+      role: "TEACHER",
+      password: "Password123!",
       defaultRevenueSharePercent: 30,
     },
   });
@@ -905,32 +974,39 @@ export function AdminUsersDirectoryView() {
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
           <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-            <Users className="w-4 h-4 text-emerald-500" /> Provision User / Teacher Account (`POST /api/v1/users`)
+            <Users className="w-4 h-4 text-emerald-500" /> Provision User /
+            Teacher Account
           </h2>
           <p className="text-xs text-slate-500 mb-4">
-            Creates the account with its role-specific profile (`TeacherProfile`, `StudentProfile` + `Wallet`, or `SupportAgentProfile`). Note: Students cannot self-edit their legal name after registration; only Administrators can update student names below.
+            Creates the account with its role-specific profile
+            (`TeacherProfile`, `StudentProfile` + `Wallet`, or
+            `SupportAgentProfile`). Note: Students cannot self-edit their legal
+            name after registration; only Administrators can update student
+            names below.
           </p>
 
           <form
             onSubmit={userForm.handleSubmit((vals) =>
-              createUserMutation.mutate(vals, { onSuccess: () => userForm.reset() })
+              createUserMutation.mutate(vals, {
+                onSuccess: () => userForm.reset(),
+              }),
             )}
             className="grid grid-cols-1 md:grid-cols-4 gap-3"
           >
             <input
               type="text"
               placeholder="Full Name"
-              {...userForm.register('fullName')}
+              {...userForm.register("fullName")}
               className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
             />
             <input
               type="email"
               placeholder="Email Address"
-              {...userForm.register('email')}
+              {...userForm.register("email")}
               className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
             />
             <select
-              {...userForm.register('role')}
+              {...userForm.register("role")}
               className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
             >
               <option value="TEACHER">TEACHER</option>
@@ -943,7 +1019,9 @@ export function AdminUsersDirectoryView() {
               disabled={createUserMutation.isPending}
               className="py-2 px-4 rounded-xl text-xs font-bold bg-emerald-600 text-white cursor-pointer"
             >
-              {createUserMutation.isPending ? 'Provisioning...' : '+ Provision Account'}
+              {createUserMutation.isPending
+                ? "Provisioning..."
+                : "+ Provision Account"}
             </button>
           </form>
         </div>
@@ -951,29 +1029,31 @@ export function AdminUsersDirectoryView() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold">
-                Platform Users Directory (`GET /api/v1/users`)
-              </h2>
+              <h2 className="text-sm font-bold">Platform Users Directory</h2>
               <p className="text-[11px] text-slate-500">
-                Admin-Only Legal Name Governance: Click <strong>Edit Legal Name</strong> on any student or user row to update their official certificate/invoice name (`PATCH /api/v1/users/:userId/status`).
+                Admin-Only Legal Name Governance: Click{" "}
+                <strong>Edit Legal Name</strong> on any student or user row to
+                update their official certificate/invoice name.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {(['', 'TEACHER', 'STUDENT', 'SUPPORT', 'ADMIN'] as const).map((r) => (
-                <button
-                  key={r || 'ALL'}
-                  type="button"
-                  onClick={() => setRoleFilter(r)}
-                  className={`px-3 py-1 rounded-xl font-bold transition cursor-pointer ${
-                    roleFilter === r
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                  }`}
-                >
-                  {r || 'ALL ROLES'}
-                </button>
-              ))}
+              {(["", "TEACHER", "STUDENT", "SUPPORT", "ADMIN"] as const).map(
+                (r) => (
+                  <button
+                    key={r || "ALL"}
+                    type="button"
+                    onClick={() => setRoleFilter(r)}
+                    className={`px-3 py-1 rounded-xl font-bold transition cursor-pointer ${
+                      roleFilter === r
+                        ? "bg-emerald-500 text-slate-950"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                    }`}
+                  >
+                    {r || "ALL ROLES"}
+                  </button>
+                ),
+              )}
 
               <input
                 type="text"
@@ -985,10 +1065,13 @@ export function AdminUsersDirectoryView() {
             </div>
           </div>
 
-          {isLoading && <p className="text-xs text-slate-500">Loading users from MySQL...</p>}
+          {isLoading && (
+            <p className="text-xs text-slate-500">Loading users...</p>
+          )}
           {isError && (
             <p className="text-xs text-rose-500">
-              {(error as { message?: string })?.message || 'Failed to load users.'}
+              {(error as { message?: string })?.message ||
+                "Failed to load users."}
             </p>
           )}
           {data && (
@@ -1001,7 +1084,9 @@ export function AdminUsersDirectoryView() {
                     <th className="py-2 px-3">Role</th>
                     <th className="py-2 px-3">Profile Code / Rev Share</th>
                     <th className="py-2 px-3">Status</th>
-                    <th className="py-2 px-3 text-right">Account & Legal Name Action (`PATCH /users/:id/status`)</th>
+                    <th className="py-2 px-3 text-right">
+                      Account & Legal Name Action (`PATCH /users/:id/status`)
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-slate-800">
@@ -1013,7 +1098,9 @@ export function AdminUsersDirectoryView() {
                             <input
                               type="text"
                               value={editingFullName}
-                              onChange={(e) => setEditingFullName(e.target.value)}
+                              onChange={(e) =>
+                                setEditingFullName(e.target.value)
+                              }
                               placeholder="Enter official legal name"
                               className="px-2.5 py-1 rounded-lg text-xs bg-slate-50 dark:bg-slate-900 border border-emerald-500/60"
                             />
@@ -1031,12 +1118,12 @@ export function AdminUsersDirectoryView() {
                                   },
                                   {
                                     onSuccess: (updated) => {
-                                      setEditingUserId('');
+                                      setEditingUserId("");
                                       setNameSavedBanner(
-                                        `Updated legal name for ${updated.email} to "${updated.fullName}" (AuditLog recorded).`
+                                        `Updated legal name for ${updated.email} to "${updated.fullName}" (AuditLog recorded).`,
                                       );
                                     },
-                                  }
+                                  },
                                 )
                               }
                               className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer"
@@ -1045,7 +1132,7 @@ export function AdminUsersDirectoryView() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => setEditingUserId('')}
+                              onClick={() => setEditingUserId("")}
                               className="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] cursor-pointer"
                             >
                               Cancel
@@ -1070,7 +1157,9 @@ export function AdminUsersDirectoryView() {
                       <td className="py-2.5 px-3 text-slate-500">
                         <div>{u.email}</div>
                         {u.phone && (
-                          <div className="font-mono text-[10px] text-emerald-400">{u.phone}</div>
+                          <div className="font-mono text-[10px] text-emerald-400">
+                            {u.phone}
+                          </div>
                         )}
                       </td>
                       <td className="py-2.5 px-3">
@@ -1081,14 +1170,14 @@ export function AdminUsersDirectoryView() {
                       <td className="py-2.5 px-3 font-mono text-[11px]">
                         {u.teacherCode
                           ? `${u.teacherCode} (${u.defaultRevenueSharePercent}%)`
-                          : u.studentCode || u.agentCode || 'ADMIN'}
+                          : u.studentCode || u.agentCode || "ADMIN"}
                       </td>
                       <td className="py-2.5 px-3">
                         <span
                           className={`px-2 py-0.5 rounded-full font-semibold ${
-                            u.status === 'ACTIVE'
-                              ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-rose-500/15 text-rose-400'
+                            u.status === "ACTIVE"
+                              ? "bg-emerald-500/15 text-emerald-400"
+                              : "bg-rose-500/15 text-rose-400"
                           }`}
                         >
                           {u.status}
@@ -1096,14 +1185,14 @@ export function AdminUsersDirectoryView() {
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {u.status !== 'ACTIVE' ? (
+                          {u.status !== "ACTIVE" ? (
                             <button
                               type="button"
                               disabled={updateStatusMutation.isPending}
                               onClick={() =>
                                 updateStatusMutation.mutate({
                                   userId: u.id,
-                                  status: 'ACTIVE',
+                                  status: "ACTIVE",
                                 })
                               }
                               className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer"
@@ -1117,7 +1206,7 @@ export function AdminUsersDirectoryView() {
                               onClick={() =>
                                 updateStatusMutation.mutate({
                                   userId: u.id,
-                                  status: 'SUSPENDED',
+                                  status: "SUSPENDED",
                                 })
                               }
                               className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/40 font-bold text-[11px] cursor-pointer"
@@ -1144,37 +1233,51 @@ export function AdminUsersDirectoryView() {
 // ============================================================================
 
 export function StudentCoursesCatalogView() {
-  const { data: coursesData, isLoading: coursesLoading, isError, error } = useCoursesListQuery();
-  const { data: enrollments = [], isLoading: enrollmentsLoading } = useEnrollmentsListQuery();
+  const {
+    data: coursesData,
+    isLoading: coursesLoading,
+    isError,
+    error,
+  } = useCoursesListQuery();
+  const { data: enrollments = [], isLoading: enrollmentsLoading } =
+    useEnrollmentsListQuery();
   const initiateEnrollmentMutation = useInitiateEnrollmentMutation();
   const toggleLessonMutation = useToggleLessonCompleteMutation();
   const downloadMaterialMutation = useDownloadMaterialMutation();
 
-  const [viewMode, setViewMode] = useState<'CLASSROOM' | 'CATALOG'>('CLASSROOM');
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
-  const [selectedLessonId, setSelectedLessonId] = useState<string>('');
-  const [bottomTab, setBottomTab] = useState<'OVERVIEW' | 'RESOURCES' | 'DOUBTS' | 'FEES'>('OVERVIEW');
+  const [viewMode, setViewMode] = useState<"CLASSROOM" | "CATALOG">(
+    "CLASSROOM",
+  );
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
+  const [selectedLessonId, setSelectedLessonId] = useState<string>("");
+  const [bottomTab, setBottomTab] = useState<
+    "OVERVIEW" | "RESOURCES" | "DOUBTS" | "FEES"
+  >("OVERVIEW");
   const [enrollBanner, setEnrollBanner] = useState<string | null>(null);
 
   // Sync selectedCourseId from ?courseId=... URL query parameter
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const cid = params.get('courseId');
+      const cid = params.get("courseId");
       if (cid) {
         setSelectedCourseId(cid);
-        setSelectedLessonId('');
-        setViewMode('CLASSROOM');
+        setSelectedLessonId("");
+        setViewMode("CLASSROOM");
       }
     }
   }, []);
 
   // Default to the student's first enrolled course (or first catalog course) automatically
   const effectiveCourseId =
-    selectedCourseId || enrollments[0]?.courseId || coursesData?.items[0]?.id || '';
+    selectedCourseId ||
+    enrollments[0]?.courseId ||
+    coursesData?.items[0]?.id ||
+    "";
 
   const { data: courseDetail } = useCourseDetailQuery(effectiveCourseId);
-  const { data: materials = [], error: materialsError } = useCourseMaterialsQuery(effectiveCourseId);
+  const { data: materials = [], error: materialsError } =
+    useCourseMaterialsQuery(effectiveCourseId);
 
   const activeEnrollment =
     enrollments.find((e) => e.courseId === effectiveCourseId) || null;
@@ -1184,7 +1287,7 @@ export function StudentCoursesCatalogView() {
       ...l,
       sectionTitle: sec.title,
       sectionOrder: sec.sortOrder,
-    }))
+    })),
   );
 
   const activeLesson =
@@ -1196,7 +1299,8 @@ export function StudentCoursesCatalogView() {
   const activeLessonIndex = activeLesson
     ? allLessons.findIndex((l) => l.id === activeLesson.id)
     : -1;
-  const prevLesson = activeLessonIndex > 0 ? allLessons[activeLessonIndex - 1] : null;
+  const prevLesson =
+    activeLessonIndex > 0 ? allLessons[activeLessonIndex - 1] : null;
   const nextLesson =
     activeLessonIndex >= 0 && activeLessonIndex < allLessons.length - 1
       ? allLessons[activeLessonIndex + 1]
@@ -1204,7 +1308,7 @@ export function StudentCoursesCatalogView() {
 
   const completedLessonsCount = allLessons.filter((l) => l.isCompleted).length;
   const nextUnpaidInstallment = activeEnrollment?.installments.find(
-    (i) => i.status !== 'PAID' && i.status !== 'WAIVED'
+    (i) => i.status !== "PAID" && i.status !== "WAIVED",
   );
 
   return (
@@ -1212,7 +1316,7 @@ export function StudentCoursesCatalogView() {
       role="STUDENT"
       operatorName="Course Classroom"
       operatorSubtitle="Interactive Player & Curriculum"
-      headerTitle={courseDetail ? courseDetail.title : 'My Courses & Classroom'}
+      headerTitle={courseDetail ? courseDetail.title : "My Courses & Classroom"}
     >
       <div className="max-w-7xl mx-auto space-y-5">
         {enrollBanner ? (
@@ -1237,13 +1341,13 @@ export function StudentCoursesCatalogView() {
                 type="button"
                 onClick={() => {
                   setSelectedCourseId(enr.courseId);
-                  setSelectedLessonId('');
-                  setViewMode('CLASSROOM');
+                  setSelectedLessonId("");
+                  setViewMode("CLASSROOM");
                 }}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
-                  viewMode === 'CLASSROOM' && effectiveCourseId === enr.courseId
-                    ? 'bg-violet-600 text-white shadow-sm'
-                    : 'bg-white dark:bg-[#131127] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-violet-500/50'
+                  viewMode === "CLASSROOM" && effectiveCourseId === enr.courseId
+                    ? "bg-violet-600 text-white shadow-sm"
+                    : "bg-white dark:bg-[#131127] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-violet-500/50"
                 }`}
               >
                 <span>{enr.courseTitle}</span>
@@ -1257,22 +1361,22 @@ export function StudentCoursesCatalogView() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setViewMode('CLASSROOM')}
+              onClick={() => setViewMode("CLASSROOM")}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                viewMode === 'CLASSROOM'
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                viewMode === "CLASSROOM"
+                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-950"
+                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               Course Player
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('CATALOG')}
+              onClick={() => setViewMode("CATALOG")}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                viewMode === 'CATALOG'
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-950'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                viewMode === "CATALOG"
+                  ? "bg-slate-900 dark:bg-white text-white dark:text-slate-950"
+                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               Explore Catalog ({coursesData?.items.length || 0})
@@ -1283,7 +1387,7 @@ export function StudentCoursesCatalogView() {
         {/* ====================================================================
             MODE 1: UDEMY / UDACITY SPLIT-PANE COURSE PLAYER
            ==================================================================== */}
-        {viewMode === 'CLASSROOM' ? (
+        {viewMode === "CLASSROOM" ? (
           <>
             {/* Compact 1-Line Installment Payment Banner (only shown if an installment is due) */}
             {activeEnrollment && nextUnpaidInstallment && (
@@ -1293,8 +1397,12 @@ export function StudentCoursesCatalogView() {
                     Installment #{nextUnpaidInstallment.sequenceNumber} Due
                   </span>
                   <span className="text-slate-700 dark:text-slate-200">
-                    ₹{nextUnpaidInstallment.amount} due by{' '}
-                    <strong>{new Date(nextUnpaidInstallment.dueAt).toLocaleDateString()}</strong>
+                    ₹{nextUnpaidInstallment.amount} due by{" "}
+                    <strong>
+                      {new Date(
+                        nextUnpaidInstallment.dueAt,
+                      ).toLocaleDateString()}
+                    </strong>
                   </span>
                 </div>
                 <div className="w-full sm:w-64">
@@ -1329,15 +1437,21 @@ export function StudentCoursesCatalogView() {
                         </span>
                         {activeLesson && (
                           <span className="text-xs font-mono text-slate-400">
-                            {activeLesson.contentType} •{' '}
-                            {Math.max(1, Math.round(activeLesson.durationSeconds / 60))} min
+                            {activeLesson.contentType} •{" "}
+                            {Math.max(
+                              1,
+                              Math.round(activeLesson.durationSeconds / 60),
+                            )}{" "}
+                            min
                           </span>
                         )}
                       </div>
 
                       <div className="my-6 space-y-2">
                         <h2 className="text-lg sm:text-2xl font-extrabold">
-                          {activeLesson ? activeLesson.title : courseDetail.title}
+                          {activeLesson
+                            ? activeLesson.title
+                            : courseDetail.title}
                         </h2>
                         <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
                           {courseDetail.shortDescription}
@@ -1366,7 +1480,9 @@ export function StudentCoursesCatalogView() {
                             {prevLesson && (
                               <button
                                 type="button"
-                                onClick={() => setSelectedLessonId(prevLesson.id)}
+                                onClick={() =>
+                                  setSelectedLessonId(prevLesson.id)
+                                }
                                 className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 cursor-pointer"
                               >
                                 ← Prev
@@ -1384,16 +1500,20 @@ export function StudentCoursesCatalogView() {
                               }
                               className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
                                 activeLesson.isCompleted
-                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                                  : "bg-emerald-600 hover:bg-emerald-500 text-white"
                               }`}
                             >
-                              {activeLesson.isCompleted ? '✓ Completed' : 'Mark as Complete'}
+                              {activeLesson.isCompleted
+                                ? "✓ Completed"
+                                : "Mark as Complete"}
                             </button>
                             {nextLesson && (
                               <button
                                 type="button"
-                                onClick={() => setSelectedLessonId(nextLesson.id)}
+                                onClick={() =>
+                                  setSelectedLessonId(nextLesson.id)
+                                }
                                 className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 cursor-pointer"
                               >
                                 Next →
@@ -1410,10 +1530,13 @@ export function StudentCoursesCatalogView() {
                     <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
                       {(
                         [
-                          { id: 'OVERVIEW', label: 'About This Course' },
-                          { id: 'RESOURCES', label: `Notes & PDFs (${materials.length})` },
-                          { id: 'DOUBTS', label: 'Q&A Doubts' },
-                          { id: 'FEES', label: 'Fee Schedule & Setup' },
+                          { id: "OVERVIEW", label: "About This Course" },
+                          {
+                            id: "RESOURCES",
+                            label: `Notes & PDFs (${materials.length})`,
+                          },
+                          { id: "DOUBTS", label: "Q&A Doubts" },
+                          { id: "FEES", label: "Fee Schedule & Setup" },
                         ] as const
                       ).map((t) => (
                         <button
@@ -1422,8 +1545,8 @@ export function StudentCoursesCatalogView() {
                           onClick={() => setBottomTab(t.id)}
                           className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                             bottomTab === t.id
-                              ? 'bg-violet-600 text-white'
-                              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              ? "bg-violet-600 text-white"
+                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                           }`}
                         >
                           {t.label}
@@ -1431,40 +1554,58 @@ export function StudentCoursesCatalogView() {
                       ))}
                     </div>
 
-                    {bottomTab === 'OVERVIEW' && (
+                    {bottomTab === "OVERVIEW" && (
                       <div className="space-y-4 text-xs">
                         <div>
-                          <h3 className="text-sm font-bold mb-1">Course Overview</h3>
+                          <h3 className="text-sm font-bold mb-1">
+                            Course Overview
+                          </h3>
                           <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                            {courseDetail.description || courseDetail.shortDescription}
+                            {courseDetail.description ||
+                              courseDetail.shortDescription}
                           </p>
                         </div>
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900">
-                            <p className="text-slate-400 text-[11px]">Course Code</p>
-                            <p className="font-mono font-bold mt-0.5">{courseDetail.code}</p>
+                            <p className="text-slate-400 text-[11px]">
+                              Course Code
+                            </p>
+                            <p className="font-mono font-bold mt-0.5">
+                              {courseDetail.code}
+                            </p>
                           </div>
                           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900">
                             <p className="text-slate-400 text-[11px]">Level</p>
-                            <p className="font-bold mt-0.5">{courseDetail.level}</p>
+                            <p className="font-bold mt-0.5">
+                              {courseDetail.level}
+                            </p>
                           </div>
                           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900">
-                            <p className="text-slate-400 text-[11px]">Total Lessons</p>
-                            <p className="font-bold mt-0.5">{allLessons.length} Lessons</p>
+                            <p className="text-slate-400 text-[11px]">
+                              Total Lessons
+                            </p>
+                            <p className="font-bold mt-0.5">
+                              {allLessons.length} Lessons
+                            </p>
                           </div>
                           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900">
-                            <p className="text-slate-400 text-[11px]">Certificate Goal</p>
-                            <p className="font-bold text-emerald-500 mt-0.5">≥75% Attendance</p>
+                            <p className="text-slate-400 text-[11px]">
+                              Certificate Goal
+                            </p>
+                            <p className="font-bold text-emerald-500 mt-0.5">
+                              ≥75% Attendance
+                            </p>
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {bottomTab === 'RESOURCES' && (
+                    {bottomTab === "RESOURCES" && (
                       <div className="space-y-3">
                         {materialsError ? (
                           <p className="text-xs text-amber-500">
-                            Study materials unlock automatically once your 1st installment is paid.
+                            Study materials unlock automatically once your 1st
+                            installment is paid.
                           </p>
                         ) : materials.length === 0 ? (
                           <p className="text-xs text-slate-500 py-4">
@@ -1479,7 +1620,12 @@ export function StudentCoursesCatalogView() {
                               <div>
                                 <p className="font-bold">{mat.title}</p>
                                 <p className="text-[11px] text-slate-500">
-                                  {mat.fileName} • {Math.max(1, Math.round(mat.sizeBytes / 1024))} KB
+                                  {mat.fileName} •{" "}
+                                  {Math.max(
+                                    1,
+                                    Math.round(mat.sizeBytes / 1024),
+                                  )}{" "}
+                                  KB
                                 </p>
                               </div>
                               <button
@@ -1487,7 +1633,8 @@ export function StudentCoursesCatalogView() {
                                 disabled={downloadMaterialMutation.isPending}
                                 onClick={() =>
                                   downloadMaterialMutation.mutate(mat.id, {
-                                    onSuccess: (payload) => triggerMaterialBinaryDownload(payload),
+                                    onSuccess: (payload) =>
+                                      triggerMaterialBinaryDownload(payload),
                                   })
                                 }
                                 className="px-3.5 py-2 rounded-xl font-bold bg-violet-600 hover:bg-violet-500 text-white flex items-center gap-1.5 shrink-0 cursor-pointer"
@@ -1500,44 +1647,56 @@ export function StudentCoursesCatalogView() {
                       </div>
                     )}
 
-                    {bottomTab === 'DOUBTS' && (
-                      <CourseDoubtsForumSection courseId={courseDetail.id} role="STUDENT" />
+                    {bottomTab === "DOUBTS" && (
+                      <CourseDoubtsForumSection
+                        courseId={courseDetail.id}
+                        role="STUDENT"
+                      />
                     )}
 
-                    {bottomTab === 'FEES' && activeEnrollment && (
+                    {bottomTab === "FEES" && activeEnrollment && (
                       <div className="space-y-4">
-                        <StudentCourseOnboardingWizardCard enrollment={activeEnrollment} />
+                        <StudentCourseOnboardingWizardCard
+                          enrollment={activeEnrollment}
+                        />
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           {activeEnrollment.installments.map((inst) => (
                             <div
                               key={inst.id}
                               className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 text-xs ${
-                                inst.status === 'PAID' || inst.status === 'WAIVED'
-                                  ? 'bg-emerald-500/5 border-emerald-500/30'
-                                  : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                                inst.status === "PAID" ||
+                                inst.status === "WAIVED"
+                                  ? "bg-emerald-500/5 border-emerald-500/30"
+                                  : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800"
                               }`}
                             >
                               <div className="flex items-center justify-between">
                                 <div>
                                   <p className="font-bold">
-                                    Installment #{inst.sequenceNumber} — ₹{inst.amount}
+                                    Installment #{inst.sequenceNumber} — ₹
+                                    {inst.amount}
                                   </p>
                                   <p className="text-[11px] text-slate-500">
-                                    Due: {new Date(inst.dueAt).toLocaleDateString()}
+                                    Due:{" "}
+                                    {new Date(inst.dueAt).toLocaleDateString()}
                                   </p>
                                 </div>
                                 <span
                                   className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    inst.status === 'PAID' || inst.status === 'WAIVED'
-                                      ? 'bg-emerald-500/20 text-emerald-400'
-                                      : 'bg-amber-500/20 text-amber-400'
+                                    inst.status === "PAID" ||
+                                    inst.status === "WAIVED"
+                                      ? "bg-emerald-500/20 text-emerald-400"
+                                      : "bg-amber-500/20 text-amber-400"
                                   }`}
                                 >
-                                  {inst.status === 'PAID' ? 'PAID ✓' : inst.status}
+                                  {inst.status === "PAID"
+                                    ? "PAID ✓"
+                                    : inst.status}
                                 </span>
                               </div>
 
-                              {inst.status !== 'PAID' && inst.status !== 'WAIVED' ? (
+                              {inst.status !== "PAID" &&
+                              inst.status !== "WAIVED" ? (
                                 <RazorpayInstallmentPayButton
                                   enrollmentId={activeEnrollment.id}
                                   installmentId={inst.id}
@@ -1574,7 +1733,8 @@ export function StudentCoursesCatalogView() {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      {completedLessonsCount} of {allLessons.length} lessons completed
+                      {completedLessonsCount} of {allLessons.length} lessons
+                      completed
                     </p>
                     <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mt-2">
                       <div
@@ -1610,8 +1770,8 @@ export function StudentCoursesCatalogView() {
                                 onClick={() => setSelectedLessonId(lesson.id)}
                                 className={`p-3 text-xs flex items-start justify-between gap-2.5 cursor-pointer transition ${
                                   isSelected
-                                    ? 'bg-violet-500/10 border-l-4 border-violet-500'
-                                    : 'hover:bg-slate-50 dark:hover:bg-slate-900/50'
+                                    ? "bg-violet-500/10 border-l-4 border-violet-500"
+                                    : "hover:bg-slate-50 dark:hover:bg-slate-900/50"
                                 }`}
                               >
                                 <div className="flex items-start gap-2.5 min-w-0">
@@ -1632,15 +1792,19 @@ export function StudentCoursesCatalogView() {
                                     <p
                                       className={`font-semibold leading-snug ${
                                         lesson.isCompleted
-                                          ? 'line-through text-slate-400'
-                                          : ''
+                                          ? "line-through text-slate-400"
+                                          : ""
                                       }`}
                                     >
                                       {idx + 1}. {lesson.title}
                                     </p>
                                     <p className="text-[10px] text-slate-400 mt-0.5">
-                                      {lesson.contentType} •{' '}
-                                      {Math.max(1, Math.round(lesson.durationSeconds / 60))} min
+                                      {lesson.contentType} •{" "}
+                                      {Math.max(
+                                        1,
+                                        Math.round(lesson.durationSeconds / 60),
+                                      )}{" "}
+                                      min
                                     </p>
                                   </div>
                                 </div>
@@ -1656,8 +1820,8 @@ export function StudentCoursesCatalogView() {
             ) : (
               <p className="text-xs text-slate-500 py-8 text-center">
                 {enrollmentsLoading || coursesLoading
-                  ? 'Loading your classroom...'
-                  : 'Select a course from the catalog to start learning.'}
+                  ? "Loading your classroom..."
+                  : "Select a course from the catalog to start learning."}
               </p>
             )}
           </>
@@ -1666,14 +1830,19 @@ export function StudentCoursesCatalogView() {
              MODE 2: CLEAN UDEMY COURSE CATALOG
              ==================================================================== */
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {coursesLoading && <p className="text-xs text-slate-500">Loading courses...</p>}
+            {coursesLoading && (
+              <p className="text-xs text-slate-500">Loading courses...</p>
+            )}
             {isError && (
               <p className="text-xs text-rose-500">
-                {(error as { message?: string })?.message || 'Failed to load catalog.'}
+                {(error as { message?: string })?.message ||
+                  "Failed to load catalog."}
               </p>
             )}
             {coursesData?.items.map((course) => {
-              const existingEnrollment = enrollments.find((e) => e.courseId === course.id);
+              const existingEnrollment = enrollments.find(
+                (e) => e.courseId === course.id,
+              );
               return (
                 <div
                   key={course.id}
@@ -1688,7 +1857,7 @@ export function StudentCoursesCatalogView() {
                         type="button"
                         onClick={() => {
                           setSelectedCourseId(course.id);
-                          setViewMode('CLASSROOM');
+                          setViewMode("CLASSROOM");
                         }}
                         className="text-xs font-bold text-violet-500 hover:underline cursor-pointer"
                       >
@@ -1709,7 +1878,7 @@ export function StudentCoursesCatalogView() {
                           type="button"
                           onClick={() => {
                             setSelectedCourseId(course.id);
-                            setViewMode('CLASSROOM');
+                            setViewMode("CLASSROOM");
                           }}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer"
                         >
@@ -1725,7 +1894,8 @@ export function StudentCoursesCatalogView() {
                           <div>
                             <span className="font-bold">{plan.name}</span>
                             <span className="block text-[11px] text-slate-500">
-                              {plan.installmentCount} installment(s) • Total ₹{plan.totalAmount}
+                              {plan.installmentCount} installment(s) • Total ₹
+                              {plan.totalAmount}
                             </span>
                           </div>
                           <button
@@ -1739,12 +1909,12 @@ export function StudentCoursesCatalogView() {
                                 {
                                   onSuccess: () => {
                                     setSelectedCourseId(course.id);
-                                    setViewMode('CLASSROOM');
+                                    setViewMode("CLASSROOM");
                                     setEnrollBanner(
-                                      `Enrolled in ${course.title}! Click "Pay via Razorpay" above to unlock your full course.`
+                                      `Enrolled in ${course.title}! Click "Pay via Razorpay" above to unlock your full course.`,
                                     );
                                   },
-                                }
+                                },
                               )
                             }
                             disabled={initiateEnrollmentMutation.isPending}
@@ -1772,7 +1942,7 @@ export function StudentCoursesCatalogView() {
 
 export function TeacherCoursesWorkspaceView() {
   const { data: coursesData, isLoading } = useCoursesListQuery();
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const { data: selectedCourseDetail } = useCourseDetailQuery(selectedCourseId);
   const { data: materials = [] } = useCourseMaterialsQuery(selectedCourseId);
 
@@ -1788,7 +1958,7 @@ export function TeacherCoursesWorkspaceView() {
   const lessonForm = useForm<CreateLessonValues>({
     resolver: zodResolver(createLessonSchema),
     defaultValues: {
-      contentType: 'VIDEO',
+      contentType: "VIDEO",
       durationSeconds: 1800,
       sortOrder: 1,
       isPreview: false,
@@ -1799,23 +1969,25 @@ export function TeacherCoursesWorkspaceView() {
     <RolePanelShell
       role="TEACHER"
       operatorName="Assigned Course Workspace"
-      operatorSubtitle="Scoped to course_teacher_assignments"
+      operatorSubtitle=""
       headerTitle="My Assigned Courses, Curriculum & Materials"
     >
       <div className="space-y-6">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
-          <h2 className="text-sm font-bold mb-3">
-            Your Assigned Courses (`GET /api/v1/courses` — Scoped by Teacher ID)
-          </h2>
-          {isLoading && <p className="text-xs text-slate-500">Loading assigned courses...</p>}
+          <h2 className="text-sm font-bold mb-3">Your Assigned Courses</h2>
+          {isLoading && (
+            <p className="text-xs text-slate-500">
+              Loading assigned courses...
+            </p>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {coursesData?.items.map((c) => (
               <div
                 key={c.id}
                 className={`p-4 rounded-xl border ${
                   selectedCourseId === c.id
-                    ? 'border-indigo-500 bg-indigo-500/10'
-                    : 'border-slate-200 dark:border-slate-800'
+                    ? "border-indigo-500 bg-indigo-500/10"
+                    : "border-slate-200 dark:border-slate-800"
                 } flex items-center justify-between`}
               >
                 <div>
@@ -1842,15 +2014,16 @@ export function TeacherCoursesWorkspaceView() {
             {/* Teacher Curriculum Section & Lesson Builder */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
               <h2 className="text-sm font-bold flex items-center gap-2">
-                <Layers className="w-4 h-4 text-indigo-400" /> Manage Curriculum Sections & Lessons (`POST /api/v1/courses/:id/sections`)
+                <Layers className="w-4 h-4 text-indigo-400" /> Manage Curriculum
+                Sections & Lessons
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <form
                   onSubmit={sectionForm.handleSubmit((vals) =>
                     createSectionMutation.mutate(
                       { courseId: selectedCourseDetail.id, ...vals },
-                      { onSuccess: () => sectionForm.reset() }
-                    )
+                      { onSuccess: () => sectionForm.reset() },
+                    ),
                   )}
                   className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5"
                 >
@@ -1858,7 +2031,7 @@ export function TeacherCoursesWorkspaceView() {
                   <input
                     type="text"
                     placeholder="Section Title"
-                    {...sectionForm.register('title')}
+                    {...sectionForm.register("title")}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   />
                   <button
@@ -1874,14 +2047,14 @@ export function TeacherCoursesWorkspaceView() {
                   onSubmit={lessonForm.handleSubmit((vals) =>
                     createLessonMutation.mutate(
                       { courseId: selectedCourseDetail.id, ...vals },
-                      { onSuccess: () => lessonForm.reset() }
-                    )
+                      { onSuccess: () => lessonForm.reset() },
+                    ),
                   )}
                   className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5"
                 >
                   <p className="text-xs font-bold">New Lesson</p>
                   <select
-                    {...lessonForm.register('sectionId')}
+                    {...lessonForm.register("sectionId")}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   >
                     <option value="">Select Section</option>
@@ -1894,7 +2067,7 @@ export function TeacherCoursesWorkspaceView() {
                   <input
                     type="text"
                     placeholder="Lesson Title"
-                    {...lessonForm.register('title')}
+                    {...lessonForm.register("title")}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                   />
                   <button
@@ -1911,7 +2084,8 @@ export function TeacherCoursesWorkspaceView() {
             {/* Teacher Course Material Real File Upload */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
               <h2 className="text-sm font-bold flex items-center gap-2">
-                <Upload className="w-4 h-4 text-indigo-400" /> Upload Course Material File (`POST /api/v1/materials/courses/:courseId`)
+                <Upload className="w-4 h-4 text-indigo-400" /> Upload Course
+                Material File
               </h2>
 
               <MaterialFileUploadZone
@@ -1933,7 +2107,8 @@ export function TeacherCoursesWorkspaceView() {
                       type="button"
                       onClick={() =>
                         downloadMaterialMutation.mutate(m.id, {
-                          onSuccess: (payload) => triggerMaterialBinaryDownload(payload),
+                          onSuccess: (payload) =>
+                            triggerMaterialBinaryDownload(payload),
                         })
                       }
                       className="px-3 py-1 rounded-lg bg-cyan-500/15 text-cyan-400 font-bold flex items-center gap-1 cursor-pointer"

@@ -113,6 +113,28 @@ export function useCreateCourseMutation() {
   });
 }
 
+
+export function useUpdateCourseCoverMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      courseId,
+      payload,
+    }: {
+      courseId: string;
+      payload: {
+        coverImageBase64: string;
+        coverImageFileName: string;
+        coverImageMimeType: 'image/png' | 'image/jpeg' | 'image/webp';
+      };
+    }) => coursesService.updateCourseCover(courseId, payload),
+    onSuccess: (_data, vars) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.courses.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.courses.detail(vars.courseId) });
+    },
+  });
+}
+
 export function useUpdateCourseStatusMutation() {
   const queryClient = useQueryClient();
   return useMutation({

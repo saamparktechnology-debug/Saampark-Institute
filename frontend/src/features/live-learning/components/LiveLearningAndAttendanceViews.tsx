@@ -1,11 +1,14 @@
-'use client';
+"use client";
 
-import React, { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { RolePanelShell } from '@/features/dashboards/components/RolePanelShell';
-import { useCoursesListQuery, useEnrollmentsListQuery } from '@/features/courses/hooks/courses.hook';
+import React, { useEffect, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { RolePanelShell } from "@/features/dashboards/components/RolePanelShell";
+import {
+  useCoursesListQuery,
+  useEnrollmentsListQuery,
+} from "@/features/courses/hooks/courses.hook";
 import {
   useAttendanceSessionsQuery,
   useCreateLiveClassMutation,
@@ -23,15 +26,15 @@ import {
   useUpdateAttendanceSessionStatusMutation,
   useUpdateLiveClassStatusMutation,
   useUpdateRecordingStatusMutation,
-} from '../hooks/live-learning.hook';
+} from "../hooks/live-learning.hook";
 import {
   ATTENDANCE_EXPIRY_PRESETS,
   ATTENDANCE_MARK_STATUS_OPTIONS,
-} from '../live-learning.constant';
+} from "../live-learning.constant";
 import {
   GeneratedAttendanceCodeResult,
   LiveRoomJoinTicket,
-} from '../types/live-learning.types';
+} from "../types/live-learning.types";
 import {
   Video,
   PlayCircle,
@@ -47,7 +50,7 @@ import {
   Plus,
   Edit3,
   ExternalLink,
-} from 'lucide-react';
+} from "lucide-react";
 
 declare global {
   interface Window {
@@ -55,6 +58,7 @@ declare global {
       domain: string,
       options: {
         roomName: string;
+        jwt?: string;
         width?: string | number;
         height?: string | number;
         parentNode?: HTMLElement | null;
@@ -64,10 +68,11 @@ declare global {
         };
         configOverwrite?: Record<string, unknown>;
         interfaceConfigOverwrite?: Record<string, unknown>;
-      }
+      },
     ) => {
       dispose: () => void;
       executeCommand: (command: string, ...args: unknown[]) => void;
+      addEventListener?: (event: string, listener: () => void) => void;
     };
   }
 }
@@ -77,65 +82,70 @@ declare global {
 // ----------------------------------------------------------------------------
 
 const scheduleLiveClassSchema = z.object({
-  courseId: z.string().uuid('Select a course'),
-  title: z.string().trim().min(3, 'Session title is required').max(200),
+  courseId: z.string().uuid("Select a course"),
+  title: z.string().trim().min(3, "Session title is required").max(200),
   description: z.string().trim().max(1000).optional(),
-  scheduledStartAt: z.string().min(10, 'Start date/time is required'),
-  scheduledEndAt: z.string().min(10, 'End date/time is required'),
-  provider: z.enum(['JITSI_MEET', 'YOUTUBE_LIVE', 'HMS_100MS']).default('JITSI_MEET'),
+  scheduledStartAt: z.string().min(10, "Start date/time is required"),
+  scheduledEndAt: z.string().min(10, "End date/time is required"),
+  provider: z
+    .enum(["JITSI_MEET", "YOUTUBE_LIVE", "HMS_100MS"])
+    .default("JITSI_MEET"),
   youtubeLiveUrlOrId: z.string().trim().max(255).optional(),
 });
 type ScheduleLiveClassValues = z.infer<typeof scheduleLiveClassSchema>;
 
 const createRecordingSchema = z.object({
-  courseId: z.string().uuid('Select an assigned course'),
+  courseId: z.string().uuid("Select an assigned course"),
   liveClassId: z.string().optional(),
-  title: z.string().trim().min(3, 'Recording title is required').max(200),
+  title: z.string().trim().min(3, "Recording title is required").max(200),
   youtubeUrlOrId: z
     .string()
     .trim()
-    .min(11, 'Enter an 11-char YouTube ID (e.g. M7lc1UVf-VE) or watch URL'),
+    .min(11, "Enter an 11-char YouTube ID (e.g. M7lc1UVf-VE) or watch URL"),
   durationSeconds: z.coerce.number().int().min(0).default(2700),
 });
 type CreateRecordingValues = z.infer<typeof createRecordingSchema>;
 
 const generateAttendanceCodeSchema = z.object({
-  courseId: z.string().uuid('Select an assigned course'),
+  courseId: z.string().uuid("Select an assigned course"),
   liveClassId: z.string().optional(),
   expiryMinutes: z.coerce.number().int().min(1).max(120).default(10),
 });
-type GenerateAttendanceCodeValues = z.infer<typeof generateAttendanceCodeSchema>;
+type GenerateAttendanceCodeValues = z.infer<
+  typeof generateAttendanceCodeSchema
+>;
 
 const submitAttendanceCodeSchema = z.object({
   code: z
     .string()
     .trim()
-    .regex(/^\d{6}$/, 'Enter the 6-digit numeric attendance code'),
+    .regex(/^\d{6}$/, "Enter the 6-digit numeric attendance code"),
 });
 type SubmitAttendanceCodeValues = z.infer<typeof submitAttendanceCodeSchema>;
 
 const manualOverrideSchema = z.object({
-  studentId: z.string().uuid('Select an enrolled student'),
-  status: z.enum(['PRESENT', 'LATE', 'ABSENT', 'EXCUSED']),
+  studentId: z.string().uuid("Select an enrolled student"),
+  status: z.enum(["PRESENT", "LATE", "ABSENT", "EXCUSED"]),
   correctionReason: z
     .string()
     .trim()
-    .min(5, 'Mandatory audit reason (min 5 characters) required'),
+    .min(5, "Mandatory audit reason (min 5 characters) required"),
 });
 type ManualOverrideValues = z.infer<typeof manualOverrideSchema>;
 
 const JITSI_PUBLIC_SERVERS = [
   {
-    domain: 'meet.ffmuc.net',
-    label: 'meet.ffmuc.net (Recommended for Localhost — No 5-Min Limit, No Login)',
+    domain: "meet.ffmuc.net",
+    label:
+      "meet.ffmuc.net (Recommended for Localhost — No 5-Min Limit, No Login)",
   },
   {
-    domain: 'jitsi.riot.im',
-    label: 'jitsi.riot.im (Community Jitsi — No Credit Card Required)',
+    domain: "jitsi.riot.im",
+    label: "jitsi.riot.im (Community Jitsi — No Credit Card Required)",
   },
   {
-    domain: 'meet.jit.si',
-    label: 'meet.jit.si (Official Jitsi Server)',
+    domain: "meet.jit.si",
+    label: "meet.jit.si (Official Jitsi Server)",
   },
 ];
 
@@ -152,7 +162,7 @@ function InteractiveJitsiAndYouTubeStudioStage({
   isLeaving,
 }: {
   ticket: LiveRoomJoinTicket;
-  role: 'ADMIN' | 'TEACHER' | 'STUDENT';
+  role: "ADMIN" | "TEACHER" | "STUDENT";
   courseId?: string;
   onLeave: () => void;
   isLeaving: boolean;
@@ -164,33 +174,42 @@ function InteractiveJitsiAndYouTubeStudioStage({
   } | null>(null);
 
   const [selectedJitsiDomain, setSelectedJitsiDomain] = useState<string>(
-    ticket.jitsiDomain || 'meet.ffmuc.net'
+    ticket.jitsiDomain || "meet.ffmuc.net",
   );
-  const [useDirectIframeFallback, setUseDirectIframeFallback] = useState<boolean>(false);
+  const [useDirectIframeFallback, setUseDirectIframeFallback] =
+    useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   // In-room Attendance integration
   const { data: sessions = [] } = useAttendanceSessionsQuery();
   const generateCodeMutation = useGenerateAttendanceCodeMutation();
   const submitCodeMutation = useSubmitAttendanceCodeMutation();
-  const [inRoomGeneratedCode, setInRoomGeneratedCode] = useState<string | null>(null);
-  const [inRoomCodeInput, setInRoomCodeInput] = useState('');
-  const [inRoomAttendanceMsg, setInRoomAttendanceMsg] = useState<string | null>(null);
+  const [inRoomGeneratedCode, setInRoomGeneratedCode] = useState<string | null>(
+    null,
+  );
+  const [inRoomCodeInput, setInRoomCodeInput] = useState("");
+  const [inRoomAttendanceMsg, setInRoomAttendanceMsg] = useState<string | null>(
+    null,
+  );
 
   const jitsiRoomName =
     ticket.jitsiRoomName ||
-    `SaamparkLMS_${(ticket.courseCode || 'COURSE').replace(/[^a-zA-Z0-9]/g, '')}_${ticket.providerRoomId.replace(/[^a-zA-Z0-9]/g, '')}`;
+    `SaamparkLMS_${(ticket.courseCode || "COURSE").replace(/[^a-zA-Z0-9]/g, "")}_${ticket.providerRoomId.replace(/[^a-zA-Z0-9]/g, "")}`;
   const displayName =
     ticket.participantDisplayName ||
-    (role === 'TEACHER' ? 'Course Instructor' : role === 'ADMIN' ? 'Platform Admin' : 'Student');
-  const participantEmail = ticket.participantEmail || '';
+    (role === "TEACHER"
+      ? "Course Instructor"
+      : role === "ADMIN"
+        ? "Platform Admin"
+        : "Student");
+  const participantEmail = ticket.participantEmail || "";
 
   const directJitsiEmbedUrl = `https://${selectedJitsiDomain}/${encodeURIComponent(
-    jitsiRoomName
+    jitsiRoomName,
   )}#userInfo.displayName="${encodeURIComponent(
-    displayName
+    displayName,
   )}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=${
-    role === 'STUDENT' ? 'true' : 'false'
+    role === "STUDENT" ? "true" : "false"
   }`;
 
   useEffect(() => {
@@ -205,9 +224,9 @@ function InteractiveJitsiAndYouTubeStudioStage({
   // Load Jitsi Meet IFrame API (`external_api.js`) dynamically when in JITSI_MEET mode
   useEffect(() => {
     if (
-      ticket.provider === 'YOUTUBE_LIVE' ||
+      ticket.provider === "YOUTUBE_LIVE" ||
       useDirectIframeFallback ||
-      typeof window === 'undefined' ||
+      typeof window === "undefined" ||
       !jitsiMountRef.current
     ) {
       return;
@@ -216,7 +235,8 @@ function InteractiveJitsiAndYouTubeStudioStage({
     let cancelled = false;
 
     const mountJitsiWidget = () => {
-      if (cancelled || !jitsiMountRef.current || !window.JitsiMeetExternalAPI) return;
+      if (cancelled || !jitsiMountRef.current || !window.JitsiMeetExternalAPI)
+        return;
       if (jitsiApiRef.current) {
         try {
           jitsiApiRef.current.dispose();
@@ -225,42 +245,47 @@ function InteractiveJitsiAndYouTubeStudioStage({
         }
         jitsiApiRef.current = null;
       }
-      jitsiMountRef.current.innerHTML = '';
+      jitsiMountRef.current.innerHTML = "";
 
       try {
-        jitsiApiRef.current = new window.JitsiMeetExternalAPI(selectedJitsiDomain, {
-          roomName: jitsiRoomName,
-          width: '100%',
-          height: 500,
-          parentNode: jitsiMountRef.current,
-          userInfo: {
-            displayName,
-            email: participantEmail,
+        jitsiApiRef.current = new window.JitsiMeetExternalAPI(
+          selectedJitsiDomain,
+          {
+            roomName: jitsiRoomName,
+            width: "100%",
+            height: 500,
+            parentNode: jitsiMountRef.current,
+            userInfo: {
+              displayName,
+              email: participantEmail,
+            },
+            configOverwrite: {
+              prejoinPageEnabled: false,
+              startWithAudioMuted: role === "STUDENT",
+              startWithVideoMuted: role === "STUDENT",
+              disableDeepLinking: true,
+            },
+            interfaceConfigOverwrite: {
+              SHOW_JITSI_WATERMARK: false,
+              SHOW_WATERMARK_FOR_GUESTS: false,
+              DEFAULT_REMOTE_DISPLAY_NAME: "Class Participant",
+            },
           },
-          configOverwrite: {
-            prejoinPageEnabled: false,
-            startWithAudioMuted: role === 'STUDENT',
-            startWithVideoMuted: role === 'STUDENT',
-            disableDeepLinking: true,
-          },
-          interfaceConfigOverwrite: {
-            SHOW_JITSI_WATERMARK: false,
-            SHOW_WATERMARK_FOR_GUESTS: false,
-            DEFAULT_REMOTE_DISPLAY_NAME: 'Class Participant',
-          },
-        });
+        );
       } catch {
         setUseDirectIframeFallback(true);
       }
     };
 
-    const scriptId = `jitsi-external-api-${selectedJitsiDomain.replace(/[^a-zA-Z0-9]/g, '-')}`;
-    const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
+    const scriptId = `jitsi-external-api-${selectedJitsiDomain.replace(/[^a-zA-Z0-9]/g, "-")}`;
+    const existingScript = document.getElementById(
+      scriptId,
+    ) as HTMLScriptElement | null;
 
     if (window.JitsiMeetExternalAPI && existingScript) {
       mountJitsiWidget();
     } else {
-      const script = document.createElement('script');
+      const script = document.createElement("script");
       script.id = scriptId;
       script.src = `https://${selectedJitsiDomain}/external_api.js`;
       script.async = true;
@@ -293,13 +318,13 @@ function InteractiveJitsiAndYouTubeStudioStage({
   const formatElapsed = (sec: number) => {
     const m = Math.floor(sec / 60)
       .toString()
-      .padStart(2, '0');
-    const s = (sec % 60).toString().padStart(2, '0');
+      .padStart(2, "0");
+    const s = (sec % 60).toString().padStart(2, "0");
     return `${m}:${s}`;
   };
 
   const openSession = sessions.find(
-    (s) => s.status === 'OPEN' && (!courseId || s.courseId === courseId)
+    (s) => s.status === "OPEN" && (!courseId || s.courseId === courseId),
   );
 
   return (
@@ -308,11 +333,12 @@ function InteractiveJitsiAndYouTubeStudioStage({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-600 text-white flex items-center gap-1.5 animate-pulse">
-            <Radio className="w-3.5 h-3.5" /> LIVE • {formatElapsed(elapsedSeconds)}
+            <Radio className="w-3.5 h-3.5" /> LIVE •{" "}
+            {formatElapsed(elapsedSeconds)}
           </span>
           <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300">
-            {ticket.provider === 'YOUTUBE_LIVE'
-              ? 'YouTube Live Broadcast'
+            {ticket.provider === "YOUTUBE_LIVE"
+              ? "YouTube Live Broadcast"
               : `Jitsi Meet (${selectedJitsiDomain})`}
           </span>
           <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-cyan-400">
@@ -324,7 +350,7 @@ function InteractiveJitsiAndYouTubeStudioStage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {ticket.provider !== 'YOUTUBE_LIVE' && (
+          {ticket.provider !== "YOUTUBE_LIVE" && (
             <a
               href={`https://${selectedJitsiDomain}/${encodeURIComponent(jitsiRoomName)}`}
               target="_blank"
@@ -352,16 +378,20 @@ function InteractiveJitsiAndYouTubeStudioStage({
             className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white flex items-center gap-1.5 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            {isLeaving ? 'Leaving & Logging Duration...' : 'Leave Classroom & Save Attendance'}
+            {isLeaving
+              ? "Leaving & Logging Duration..."
+              : "Leave Classroom & Save Attendance"}
           </button>
         </div>
       </div>
 
       {/* Localhost Jitsi Server Switcher Bar (for JITSI_MEET sessions) */}
-      {ticket.provider !== 'YOUTUBE_LIVE' && (
+      {ticket.provider !== "YOUTUBE_LIVE" && (
         <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-slate-300">Jitsi Server (Localhost &amp; VPS Ready):</span>
+            <span className="font-bold text-slate-300">
+              Jitsi Server (Localhost &amp; VPS Ready):
+            </span>
             <select
               value={selectedJitsiDomain}
               onChange={(e) => {
@@ -384,8 +414,8 @@ function InteractiveJitsiAndYouTubeStudioStage({
             className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold cursor-pointer"
           >
             {useDirectIframeFallback
-              ? 'Switch to Jitsi External API Mode'
-              : 'Switch to Direct IFrame Embed'}
+              ? "Switch to Jitsi External API Mode"
+              : "Switch to Direct IFrame Embed"}
           </button>
         </div>
       )}
@@ -393,7 +423,7 @@ function InteractiveJitsiAndYouTubeStudioStage({
       {/* Main Embedded Classroom Stage (2/3) + In-Room Live Attendance Sidebar (1/3) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <div className="lg:col-span-2 rounded-2xl bg-black border border-slate-800 overflow-hidden shadow-inner">
-          {ticket.provider === 'YOUTUBE_LIVE' && ticket.youtubeEmbedUrl ? (
+          {ticket.provider === "YOUTUBE_LIVE" && ticket.youtubeEmbedUrl ? (
             <div className="aspect-video w-full bg-black">
               <iframe
                 src={ticket.youtubeEmbedUrl}
@@ -416,7 +446,8 @@ function InteractiveJitsiAndYouTubeStudioStage({
               ref={jitsiMountRef}
               className="w-full min-h-[500px] bg-slate-950 flex items-center justify-center text-xs text-slate-400"
             >
-              Loading Jitsi Meet Interactive Classroom ({selectedJitsiDomain}/{jitsiRoomName})...
+              Loading Jitsi Meet Interactive Classroom ({selectedJitsiDomain}/
+              {jitsiRoomName})...
             </div>
           )}
         </div>
@@ -428,10 +459,11 @@ function InteractiveJitsiAndYouTubeStudioStage({
               <KeyRound className="w-4 h-4" /> In-Room Live Attendance
             </h4>
 
-            {role === 'TEACHER' || role === 'ADMIN' ? (
+            {role === "TEACHER" || role === "ADMIN" ? (
               <div className="space-y-2.5">
                 <p className="text-slate-400 text-[11px]">
-                  Generate an instant 6-digit attendance code for students currently inside this live session:
+                  Generate an instant 6-digit attendance code for students
+                  currently inside this live session:
                 </p>
                 {courseId ? (
                   <button
@@ -448,17 +480,17 @@ function InteractiveJitsiAndYouTubeStudioStage({
                           onSuccess: (res) => {
                             setInRoomGeneratedCode(res.generatedCode);
                             setInRoomAttendanceMsg(
-                              `6-digit code ${res.generatedCode} active for 15 minutes.`
+                              `6-digit code ${res.generatedCode} active for 15 minutes.`,
                             );
                           },
-                        }
+                        },
                       )
                     }
                     className="w-full py-2 px-3 rounded-xl font-bold bg-gradient-to-r from-indigo-500 to-cyan-500 text-white cursor-pointer"
                   >
                     {generateCodeMutation.isPending
-                      ? 'Generating Code...'
-                      : '⚡ Broadcast 6-Digit Attendance Code'}
+                      ? "Generating Code..."
+                      : "⚡ Broadcast 6-Digit Attendance Code"}
                   </button>
                 ) : null}
 
@@ -476,14 +508,17 @@ function InteractiveJitsiAndYouTubeStudioStage({
             ) : (
               <div className="space-y-2.5">
                 <p className="text-slate-400 text-[11px]">
-                  Enter the 6-digit code shared by your instructor to mark your live attendance without leaving the room:
+                  Enter the 6-digit code shared by your instructor to mark your
+                  live attendance without leaving the room:
                 </p>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     maxLength={6}
                     value={inRoomCodeInput}
-                    onChange={(e) => setInRoomCodeInput(e.target.value.replace(/\D/g, ''))}
+                    onChange={(e) =>
+                      setInRoomCodeInput(e.target.value.replace(/\D/g, ""))
+                    }
                     placeholder="6-digit code"
                     className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 font-mono tracking-widest text-white"
                   />
@@ -500,10 +535,12 @@ function InteractiveJitsiAndYouTubeStudioStage({
                         { sessionId: openSession.id, code: inRoomCodeInput },
                         {
                           onSuccess: () => {
-                            setInRoomAttendanceMsg('Attendance marked PRESENT ✓');
-                            setInRoomCodeInput('');
+                            setInRoomAttendanceMsg(
+                              "Attendance marked PRESENT ✓",
+                            );
+                            setInRoomCodeInput("");
                           },
-                        }
+                        },
                       );
                     }}
                     className="px-3 py-1.5 rounded-xl font-bold bg-emerald-600 text-white cursor-pointer disabled:opacity-50"
@@ -513,7 +550,8 @@ function InteractiveJitsiAndYouTubeStudioStage({
                 </div>
                 {!openSession && (
                   <p className="text-[11px] text-amber-400">
-                    Waiting for instructor to open today&apos;s attendance code window.
+                    Waiting for instructor to open today&apos;s attendance code
+                    window.
                   </p>
                 )}
               </div>
@@ -531,7 +569,8 @@ function InteractiveJitsiAndYouTubeStudioStage({
               <ShieldCheck className="w-3.5 h-3.5" /> Zero-Card WebRTC Classroom
             </p>
             <p className="text-slate-400">
-              Allow browser camera &amp; microphone permissions when prompted. Your join and leave timestamps are automatically logged in MySQL.
+              Allow browser camera &amp; microphone permissions when prompted.
+              Your join and leave timestamps are automatically logged in MySQL.
             </p>
           </div>
         </div>
@@ -547,7 +586,7 @@ function InteractiveJitsiAndYouTubeStudioStage({
 export function RoleLiveClassesView({
   role,
 }: {
-  role: 'ADMIN' | 'TEACHER' | 'STUDENT';
+  role: "ADMIN" | "TEACHER" | "STUDENT";
 }) {
   const { data: coursesData } = useCoursesListQuery();
   const {
@@ -563,28 +602,35 @@ export function RoleLiveClassesView({
   const joinTokenMutation = useIssueLiveJoinTokenMutation();
   const leaveClassMutation = useLeaveLiveClassMutation();
 
-  const [activeTicket, setActiveTicket] = useState<LiveRoomJoinTicket | null>(null);
-  const [activeCourseId, setActiveCourseId] = useState<string>('');
-  const [selectedLogClassId, setSelectedLogClassId] = useState<string>('');
-  const { data: participants = [] } = useLiveClassParticipantsQuery(selectedLogClassId);
+  const [activeTicket, setActiveTicket] = useState<LiveRoomJoinTicket | null>(
+    null,
+  );
+  const [activeCourseId, setActiveCourseId] = useState<string>("");
+  const [selectedLogClassId, setSelectedLogClassId] = useState<string>("");
+  const { data: participants = [] } =
+    useLiveClassParticipantsQuery(selectedLogClassId);
 
-  const defaultStart = new Date(Date.now() + 3600 * 1000).toISOString().slice(0, 16);
-  const defaultEnd = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 16);
+  const defaultStart = new Date(Date.now() + 3600 * 1000)
+    .toISOString()
+    .slice(0, 16);
+  const defaultEnd = new Date(Date.now() + 2 * 3600 * 1000)
+    .toISOString()
+    .slice(0, 16);
 
   const scheduleForm = useForm<ScheduleLiveClassValues>({
     resolver: zodResolver(scheduleLiveClassSchema),
     defaultValues: {
-      title: '',
-      description: '',
+      title: "",
+      description: "",
       scheduledStartAt: defaultStart,
       scheduledEndAt: defaultEnd,
-      provider: 'JITSI_MEET',
-      youtubeLiveUrlOrId: '',
+      provider: "JITSI_MEET",
+      youtubeLiveUrlOrId: "",
     },
   });
 
-  const selectedProvider = scheduleForm.watch('provider');
-  const canSchedule = role === 'ADMIN' || role === 'TEACHER';
+  const selectedProvider = scheduleForm.watch("provider");
+  const canSchedule = role === "ADMIN" || role === "TEACHER";
 
   return (
     <RolePanelShell
@@ -592,9 +638,9 @@ export function RoleLiveClassesView({
       operatorName={`${role} Live Classroom`}
       operatorSubtitle="Jitsi Meet IFrame API & YouTube Live (Zero Card)"
       headerTitle={
-        role === 'STUDENT'
-          ? 'Live Classes & Interactive Jitsi Classroom'
-          : 'Live Class Scheduling, Jitsi / YouTube Studio & Participant Logs'
+        role === "STUDENT"
+          ? "Live Classes & Interactive Jitsi Classroom"
+          : "Live Class Scheduling, Jitsi / YouTube Studio & Participant Logs"
       }
     >
       <div className="space-y-6">
@@ -602,10 +648,15 @@ export function RoleLiveClassesView({
         {canSchedule && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
             <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-emerald-500" /> Schedule Live Classroom (`POST /api/v1/live-classes` — Jitsi Meet or YouTube Live)
+              <Plus className="w-4 h-4 text-emerald-500" /> Schedule Live
+              Classroom
             </h2>
             <p className="text-xs text-slate-500 mb-4">
-              Provisions an embedded <strong>Jitsi Meet</strong> interactive classroom (₹0 cost, no credit card, works on <code>localhost:3000</code> and Hostinger VPS) or an <strong>Unlisted YouTube Live</strong> broadcast, and notifies enrolled students via Email + WhatsApp.
+              Provisions an embedded <strong>Jitsi Meet</strong> interactive
+              classroom (₹0 cost, no credit card, works on{" "}
+              <code>localhost:3000</code> and Hostinger VPS) or an{" "}
+              <strong>Unlisted YouTube Live</strong> broadcast, and notifies
+              enrolled students via Email + WhatsApp.
             </p>
 
             <form
@@ -615,32 +666,38 @@ export function RoleLiveClassesView({
                     courseId: vals.courseId,
                     title: vals.title,
                     description: vals.description,
-                    scheduledStartAt: new Date(vals.scheduledStartAt).toISOString(),
+                    scheduledStartAt: new Date(
+                      vals.scheduledStartAt,
+                    ).toISOString(),
                     scheduledEndAt: new Date(vals.scheduledEndAt).toISOString(),
                     provider: vals.provider,
                     youtubeLiveUrlOrId:
-                      vals.provider === 'YOUTUBE_LIVE' ? vals.youtubeLiveUrlOrId : undefined,
+                      vals.provider === "YOUTUBE_LIVE"
+                        ? vals.youtubeLiveUrlOrId
+                        : undefined,
                   },
                   {
                     onSuccess: () =>
                       scheduleForm.reset({
                         courseId: vals.courseId,
-                        title: '',
-                        description: '',
+                        title: "",
+                        description: "",
                         scheduledStartAt: defaultStart,
                         scheduledEndAt: defaultEnd,
                         provider: vals.provider,
-                        youtubeLiveUrlOrId: '',
+                        youtubeLiveUrlOrId: "",
                       }),
-                  }
-                )
+                  },
+                ),
               )}
               className="grid grid-cols-1 md:grid-cols-3 gap-3"
             >
               <div>
-                <label className="block text-xs font-semibold mb-1">Course</label>
+                <label className="block text-xs font-semibold mb-1">
+                  Course
+                </label>
                 <select
-                  {...scheduleForm.register('courseId')}
+                  {...scheduleForm.register("courseId")}
                   className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 >
                   <option value="">Select Course</option>
@@ -658,23 +715,28 @@ export function RoleLiveClassesView({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Session Title</label>
+                <label className="block text-xs font-semibold mb-1">
+                  Session Title
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Live Problem Solving: Quantum Perturbation Theory"
-                  {...scheduleForm.register('title')}
+                  {...scheduleForm.register("title")}
                   className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Live Video Provider</label>
+                <label className="block text-xs font-semibold mb-1">
+                  Live Video Provider
+                </label>
                 <select
-                  {...scheduleForm.register('provider')}
+                  {...scheduleForm.register("provider")}
                   className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-semibold"
                 >
                   <option value="JITSI_MEET">
-                    Jitsi Meet Interactive Room (Free • No Card • Localhost Ready)
+                    Jitsi Meet Interactive Room (Free • No Card • Localhost
+                    Ready)
                   </option>
                   <option value="YOUTUBE_LIVE">
                     YouTube Live Broadcast (Unlisted 11-Char Video ID / URL)
@@ -682,7 +744,7 @@ export function RoleLiveClassesView({
                 </select>
               </div>
 
-              {selectedProvider === 'YOUTUBE_LIVE' && (
+              {selectedProvider === "YOUTUBE_LIVE" && (
                 <div className="md:col-span-3">
                   <label className="block text-xs font-semibold mb-1">
                     YouTube Live Video ID or Watch URL
@@ -690,26 +752,30 @@ export function RoleLiveClassesView({
                   <input
                     type="text"
                     placeholder="e.g. M7lc1UVf-VE or https://www.youtube.com/watch?v=M7lc1UVf-VE"
-                    {...scheduleForm.register('youtubeLiveUrlOrId')}
+                    {...scheduleForm.register("youtubeLiveUrlOrId")}
                     className="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold mb-1">Start Time</label>
+                <label className="block text-xs font-semibold mb-1">
+                  Start Time
+                </label>
                 <input
                   type="datetime-local"
-                  {...scheduleForm.register('scheduledStartAt')}
+                  {...scheduleForm.register("scheduledStartAt")}
                   className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1">End Time</label>
+                <label className="block text-xs font-semibold mb-1">
+                  End Time
+                </label>
                 <input
                   type="datetime-local"
-                  {...scheduleForm.register('scheduledEndAt')}
+                  {...scheduleForm.register("scheduledEndAt")}
                   className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
               </div>
@@ -721,8 +787,8 @@ export function RoleLiveClassesView({
                   className="w-full py-2 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-indigo-500 to-cyan-500 cursor-pointer"
                 >
                   {createLiveMutation.isPending
-                    ? 'Provisioning Classroom...'
-                    : '+ Schedule Live Class'}
+                    ? "Provisioning Classroom..."
+                    : "+ Schedule Live Class"}
                 </button>
               </div>
             </form>
@@ -748,7 +814,8 @@ export function RoleLiveClassesView({
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Video className="w-4 h-4 text-cyan-500" /> Scheduled &amp; Active Live Classes (`GET /api/v1/live-classes`)
+              <Video className="w-4 h-4 text-cyan-500" /> Scheduled &amp; Active
+              Live Classes
             </h2>
             <button
               type="button"
@@ -759,11 +826,14 @@ export function RoleLiveClassesView({
             </button>
           </div>
 
-          {isLoading && <p className="text-xs text-slate-500">Loading live classes from MySQL...</p>}
+          {isLoading && (
+            <p className="text-xs text-slate-500">Loading live classes...</p>
+          )}
           {isError && (
             <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-500 flex items-center gap-2">
               <AlertOctagon className="w-4 h-4" />
-              {(error as { message?: string })?.message || 'Failed to load live classes.'}
+              {(error as { message?: string })?.message ||
+                "Failed to load live classes."}
             </div>
           )}
 
@@ -786,35 +856,41 @@ export function RoleLiveClassesView({
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                        lc.status === 'LIVE'
-                          ? 'bg-emerald-500/20 text-emerald-400'
-                          : lc.status === 'SCHEDULED'
-                          ? 'bg-indigo-500/20 text-indigo-400'
-                          : 'bg-slate-500/20 text-slate-400'
+                        lc.status === "LIVE"
+                          ? "bg-emerald-500/20 text-emerald-400"
+                          : lc.status === "SCHEDULED"
+                            ? "bg-indigo-500/20 text-indigo-400"
+                            : "bg-slate-500/20 text-slate-400"
                       }`}
                     >
                       {lc.status}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 text-[10px] font-mono font-bold">
-                      {lc.provider === 'YOUTUBE_LIVE' ? 'YOUTUBE_LIVE' : 'JITSI_MEET'}
+                      {lc.provider === "YOUTUBE_LIVE"
+                        ? "YOUTUBE_LIVE"
+                        : "JITSI_MEET"}
                     </span>
                     <span className="text-xs text-slate-500">
-                      Room: <code className="font-mono">{lc.providerRoomId || 'Ready'}</code>
+                      Room:{" "}
+                      <code className="font-mono">
+                        {lc.providerRoomId || "Ready"}
+                      </code>
                     </span>
                   </div>
                   <h3 className="text-sm font-bold">{lc.title}</h3>
                   <p className="text-xs text-slate-500">
-                    {lc.courseTitle} • Instructor: <strong>{lc.teacherName}</strong>
+                    {lc.courseTitle} • Instructor:{" "}
+                    <strong>{lc.teacherName}</strong>
                   </p>
                   <p className="text-[11px] text-slate-400">
-                    Starts: {new Date(lc.scheduledStartAt).toLocaleString()} • Ends:{' '}
-                    {new Date(lc.scheduledEndAt).toLocaleString()} • Participants Logged:{' '}
-                    <strong>{lc.participantCount}</strong>
+                    Starts: {new Date(lc.scheduledStartAt).toLocaleString()} •
+                    Ends: {new Date(lc.scheduledEndAt).toLocaleString()} •
+                    Participants Logged: <strong>{lc.participantCount}</strong>
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {lc.status !== 'ENDED' && lc.status !== 'CANCELLED' && (
+                  {lc.status !== "ENDED" && lc.status !== "CANCELLED" && (
                     <button
                       type="button"
                       onClick={() => {
@@ -826,21 +902,21 @@ export function RoleLiveClassesView({
                       disabled={joinTokenMutation.isPending}
                       className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-cyan-500 shadow cursor-pointer"
                     >
-                      {role === 'STUDENT'
-                        ? '🎥 Join Live Classroom (Jitsi / Live)'
-                        : '🎥 Launch Host Classroom (Jitsi / Live)'}
+                      {role === "STUDENT"
+                        ? "🎥 Join Live Classroom (Jitsi / Live)"
+                        : "🎥 Launch Host Classroom (Jitsi / Live)"}
                     </button>
                   )}
 
                   {canSchedule && (
                     <>
-                      {lc.status === 'SCHEDULED' && (
+                      {lc.status === "SCHEDULED" && (
                         <button
                           type="button"
                           onClick={() =>
                             updateStatusMutation.mutate({
                               liveClassId: lc.id,
-                              status: 'LIVE',
+                              status: "LIVE",
                             })
                           }
                           className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white cursor-pointer"
@@ -848,13 +924,13 @@ export function RoleLiveClassesView({
                           Mark LIVE
                         </button>
                       )}
-                      {lc.status === 'LIVE' && (
+                      {lc.status === "LIVE" && (
                         <button
                           type="button"
                           onClick={() =>
                             updateStatusMutation.mutate({
                               liveClassId: lc.id,
-                              status: 'ENDED',
+                              status: "ENDED",
                             })
                           }
                           className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white cursor-pointer"
@@ -881,10 +957,13 @@ export function RoleLiveClassesView({
         {canSchedule && selectedLogClassId && (
           <div className="rounded-2xl border border-cyan-500/40 bg-white dark:bg-[#111827] p-6 shadow-sm">
             <h3 className="text-sm font-bold mb-3 flex items-center gap-2">
-              <Users className="w-4 h-4 text-cyan-400" /> Participant Join/Leave Intervals (`GET /api/v1/live-classes/:id/participants`)
+              <Users className="w-4 h-4 text-cyan-400" /> Participant Join/Leave
+              Intervals
             </h3>
             {participants.length === 0 ? (
-              <p className="text-xs text-slate-500">No participants have joined this session yet.</p>
+              <p className="text-xs text-slate-500">
+                No participants have joined this session yet.
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -901,14 +980,21 @@ export function RoleLiveClassesView({
                     {participants.map((p) => (
                       <tr key={p.id}>
                         <td className="py-2 px-3 font-semibold">
-                          {p.fullName} <span className="text-slate-500">({p.email})</span>
+                          {p.fullName}{" "}
+                          <span className="text-slate-500">({p.email})</span>
                         </td>
                         <td className="py-2 px-3">{p.participantRole}</td>
-                        <td className="py-2 px-3">{new Date(p.joinedAt).toLocaleString()}</td>
                         <td className="py-2 px-3">
-                          {p.leftAt ? new Date(p.leftAt).toLocaleString() : 'Active in room'}
+                          {new Date(p.joinedAt).toLocaleString()}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono">{p.durationSeconds}s</td>
+                        <td className="py-2 px-3">
+                          {p.leftAt
+                            ? new Date(p.leftAt).toLocaleString()
+                            : "Active in room"}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono">
+                          {p.durationSeconds}s
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -929,21 +1015,21 @@ export function RoleLiveClassesView({
 export function RoleRecordedClassesView({
   role,
 }: {
-  role: 'TEACHER' | 'STUDENT';
+  role: "TEACHER" | "STUDENT";
 }) {
   const { data: coursesData } = useCoursesListQuery();
   const { data: enrollments = [] } = useEnrollmentsListQuery();
   const { data: liveClasses = [] } = useLiveClassesQuery();
 
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [urlInitialized, setUrlInitialized] = useState<boolean>(false);
-  const [selectedRecId, setSelectedRecId] = useState<string>('');
+  const [selectedRecId, setSelectedRecId] = useState<string>("");
 
   // Read ?courseId=... from URL on mount
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const cid = params.get('courseId');
+      const cid = params.get("courseId");
       if (cid) {
         setSelectedCourseId(cid);
       }
@@ -953,7 +1039,7 @@ export function RoleRecordedClassesView({
 
   // Build the list of courses available to filter by
   const courseOptions =
-    role === 'STUDENT' && enrollments.length > 0
+    role === "STUDENT" && enrollments.length > 0
       ? enrollments.map((e) => ({
           id: e.courseId,
           code: e.courseCode,
@@ -967,16 +1053,19 @@ export function RoleRecordedClassesView({
 
   // Default to the first enrolled/assigned course if none was specified in the URL
   const effectiveCourseId =
-    selectedCourseId === 'ALL'
-      ? ''
-      : selectedCourseId || (urlInitialized && courseOptions[0]?.id ? courseOptions[0].id : '');
+    selectedCourseId === "ALL"
+      ? ""
+      : selectedCourseId ||
+        (urlInitialized && courseOptions[0]?.id ? courseOptions[0].id : "");
 
   const {
     data: allRecordings = [],
     isLoading,
     isError,
     error,
-  } = useRecordingsQuery(effectiveCourseId ? { courseId: effectiveCourseId } : undefined);
+  } = useRecordingsQuery(
+    effectiveCourseId ? { courseId: effectiveCourseId } : undefined,
+  );
 
   // Strictly filter client-side as well so switching courses immediately scopes the playlist
   const recordings = effectiveCourseId
@@ -990,13 +1079,14 @@ export function RoleRecordedClassesView({
   const activeRecording =
     recordings.find((r) => r.id === selectedRecId) || recordings[0] || null;
 
-  const activeCourseMeta = courseOptions.find((c) => c.id === effectiveCourseId) || null;
+  const activeCourseMeta =
+    courseOptions.find((c) => c.id === effectiveCourseId) || null;
 
   const recForm = useForm<CreateRecordingValues>({
     resolver: zodResolver(createRecordingSchema),
     defaultValues: {
-      title: '',
-      youtubeUrlOrId: '',
+      title: "",
+      youtubeUrlOrId: "",
       durationSeconds: 2700,
     },
   });
@@ -1009,7 +1099,7 @@ export function RoleRecordedClassesView({
       headerTitle={
         activeCourseMeta
           ? `Recorded Videos — ${activeCourseMeta.title}`
-          : 'Recorded Classes & Video Library'
+          : "Recorded Classes & Video Library"
       }
     >
       <div className="space-y-6">
@@ -1017,7 +1107,9 @@ export function RoleRecordedClassesView({
         {courseOptions.length > 0 && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-slate-500 mr-1">Select Course:</span>
+              <span className="text-xs font-bold text-slate-500 mr-1">
+                Select Course:
+              </span>
               {courseOptions.map((c) => {
                 const isSelected = effectiveCourseId === c.id;
                 return (
@@ -1026,12 +1118,12 @@ export function RoleRecordedClassesView({
                     type="button"
                     onClick={() => {
                       setSelectedCourseId(c.id);
-                      setSelectedRecId('');
+                      setSelectedRecId("");
                     }}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                       isSelected
-                        ? 'bg-violet-600 text-white shadow-sm'
-                        : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-violet-500/50 border border-transparent'
+                        ? "bg-violet-600 text-white shadow-sm"
+                        : "bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-violet-500/50 border border-transparent"
                     }`}
                   >
                     {c.code} — {c.title}
@@ -1041,13 +1133,13 @@ export function RoleRecordedClassesView({
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedCourseId('ALL');
-                  setSelectedRecId('');
+                  setSelectedCourseId("ALL");
+                  setSelectedRecId("");
                 }}
                 className={`px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  selectedCourseId === 'ALL'
-                    ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                  selectedCourseId === "ALL"
+                    ? "bg-slate-800 text-white dark:bg-white dark:text-slate-900"
+                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 All Courses
@@ -1056,18 +1148,20 @@ export function RoleRecordedClassesView({
 
             <span className="text-xs font-semibold text-slate-400">
               Showing {recordings.length} video(s)
-              {activeCourseMeta ? ` for ${activeCourseMeta.code}` : ''}
+              {activeCourseMeta ? ` for ${activeCourseMeta.code}` : ""}
             </span>
           </div>
         )}
 
-        {role === 'TEACHER' && (
+        {role === "TEACHER" && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
             <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-              <PlayCircle className="w-4 h-4 text-indigo-500" /> Publish YouTube Class Recording
+              <PlayCircle className="w-4 h-4 text-indigo-500" /> Publish YouTube
+              Class Recording
             </h2>
             <p className="text-xs text-slate-500 mb-4">
-              Select the target course and paste a YouTube Video ID or Watch URL to publish a recorded lecture.
+              Select the target course and paste a YouTube Video ID or Watch URL
+              to publish a recorded lecture.
             </p>
 
             <form
@@ -1079,25 +1173,25 @@ export function RoleRecordedClassesView({
                     title: vals.title,
                     youtubeUrlOrId: vals.youtubeUrlOrId,
                     durationSeconds: vals.durationSeconds,
-                    status: 'PUBLISHED',
+                    status: "PUBLISHED",
                   },
                   {
                     onSuccess: () => {
                       setSelectedCourseId(vals.courseId);
                       recForm.reset({
                         courseId: vals.courseId,
-                        title: '',
-                        youtubeUrlOrId: '',
+                        title: "",
+                        youtubeUrlOrId: "",
                         durationSeconds: 2700,
                       });
                     },
-                  }
-                )
+                  },
+                ),
               )}
               className="grid grid-cols-1 md:grid-cols-4 gap-3"
             >
               <select
-                {...recForm.register('courseId')}
+                {...recForm.register("courseId")}
                 className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               >
                 <option value="">Select Assigned Course</option>
@@ -1109,7 +1203,7 @@ export function RoleRecordedClassesView({
               </select>
 
               <select
-                {...recForm.register('liveClassId')}
+                {...recForm.register("liveClassId")}
                 className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               >
                 <option value="">Link to Live Session (Optional)</option>
@@ -1123,7 +1217,7 @@ export function RoleRecordedClassesView({
               <input
                 type="text"
                 placeholder="Recording Title"
-                {...recForm.register('title')}
+                {...recForm.register("title")}
                 className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
 
@@ -1131,7 +1225,7 @@ export function RoleRecordedClassesView({
                 <input
                   type="text"
                   placeholder="YouTube ID or Watch URL"
-                  {...recForm.register('youtubeUrlOrId')}
+                  {...recForm.register("youtubeUrlOrId")}
                   className="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                 />
                 <button
@@ -1168,19 +1262,28 @@ export function RoleRecordedClassesView({
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-cyan-500">
-                        {activeRecording.courseCode} — {activeRecording.courseTitle}
+                        {activeRecording.courseCode} —{" "}
+                        {activeRecording.courseTitle}
                       </span>
                       {activeRecording.myWatchProgress && (
                         <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400 font-mono text-[11px] font-bold">
-                          Watched: {activeRecording.myWatchProgress.completionPercent}%
+                          Watched:{" "}
+                          {activeRecording.myWatchProgress.completionPercent}%
                         </span>
                       )}
                     </div>
-                    {role === 'TEACHER' && activeRecording.watchAnalytics && (
+                    {role === "TEACHER" && activeRecording.watchAnalytics && (
                       <p className="text-[11px] text-slate-500">
-                        Cohort Telemetry: {activeRecording.watchAnalytics.uniqueViewersCount} unique student viewer(s) •{' '}
-                        {activeRecording.watchAnalytics.completedViewersCount} completed •{' '}
-                        {activeRecording.watchAnalytics.averageCompletionPercent}% avg completion
+                        Cohort Telemetry:{" "}
+                        {activeRecording.watchAnalytics.uniqueViewersCount}{" "}
+                        unique student viewer(s) •{" "}
+                        {activeRecording.watchAnalytics.completedViewersCount}{" "}
+                        completed •{" "}
+                        {
+                          activeRecording.watchAnalytics
+                            .averageCompletionPercent
+                        }
+                        % avg completion
                       </p>
                     )}
                   </div>
@@ -1193,11 +1296,13 @@ export function RoleRecordedClassesView({
                           recordingId: activeRecording.id,
                           lastPositionSeconds: Math.min(
                             activeRecording.durationSeconds || 1800,
-                            (activeRecording.myWatchProgress?.lastPositionSeconds || 0) + 300
+                            (activeRecording.myWatchProgress
+                              ?.lastPositionSeconds || 0) + 300,
                           ),
                           watchedSeconds: Math.min(
                             activeRecording.durationSeconds || 1800,
-                            (activeRecording.myWatchProgress?.watchedSeconds || 0) + 300
+                            (activeRecording.myWatchProgress?.watchedSeconds ||
+                              0) + 300,
                           ),
                           completed: false,
                         })
@@ -1212,16 +1317,18 @@ export function RoleRecordedClassesView({
                       onClick={() =>
                         saveProgressMutation.mutate({
                           recordingId: activeRecording.id,
-                          lastPositionSeconds: activeRecording.durationSeconds || 1800,
-                          watchedSeconds: activeRecording.durationSeconds || 1800,
+                          lastPositionSeconds:
+                            activeRecording.durationSeconds || 1800,
+                          watchedSeconds:
+                            activeRecording.durationSeconds || 1800,
                           completed: true,
                         })
                       }
                       className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer"
                     >
                       {activeRecording.myWatchProgress?.completed
-                        ? '✓ Completed (100%)'
-                        : 'Mark Lecture Completed'}
+                        ? "✓ Completed (100%)"
+                        : "Mark Lecture Completed"}
                     </button>
                   </div>
                 </div>
@@ -1229,22 +1336,27 @@ export function RoleRecordedClassesView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 text-[11px] font-mono font-bold">
-                      {activeRecording.courseCode} • YouTube ID: {activeRecording.youtubeVideoId}
+                      {activeRecording.courseCode} • YouTube ID:{" "}
+                      {activeRecording.youtubeVideoId}
                     </span>
-                    <h3 className="text-base font-bold mt-1">{activeRecording.title}</h3>
+                    <h3 className="text-base font-bold mt-1">
+                      {activeRecording.title}
+                    </h3>
                     <p className="text-xs text-slate-500">
-                      {activeRecording.courseTitle} • Duration:{' '}
+                      {activeRecording.courseTitle} • Duration:{" "}
                       {Math.round(activeRecording.durationSeconds / 60)} mins
                     </p>
                   </div>
-                  {role === 'TEACHER' && (
+                  {role === "TEACHER" && (
                     <button
                       type="button"
                       onClick={() =>
                         updateRecStatusMutation.mutate({
                           recordingId: activeRecording.id,
                           status:
-                            activeRecording.status === 'PUBLISHED' ? 'ARCHIVED' : 'PUBLISHED',
+                            activeRecording.status === "PUBLISHED"
+                              ? "ARCHIVED"
+                              : "PUBLISHED",
                         })
                       }
                       className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 cursor-pointer"
@@ -1259,14 +1371,16 @@ export function RoleRecordedClassesView({
                 <PlayCircle className="w-8 h-8 text-slate-500 mx-auto" />
                 <p className="text-sm font-bold text-slate-300">
                   {isLoading
-                    ? 'Loading recorded classes...'
+                    ? "Loading recorded classes..."
                     : activeCourseMeta
-                    ? `No recorded videos uploaded for "${activeCourseMeta.title}" (${activeCourseMeta.code}) yet.`
-                    : 'No recorded classes published yet for your courses.'}
+                      ? `No recorded videos uploaded for "${activeCourseMeta.title}" (${activeCourseMeta.code}) yet.`
+                      : "No recorded classes published yet for your courses."}
                 </p>
                 {activeCourseMeta && (
                   <p className="text-xs text-slate-500">
-                    Select another course above or check back once your instructor publishes a recording for {activeCourseMeta.code}.
+                    Select another course above or check back once your
+                    instructor publishes a recording for {activeCourseMeta.code}
+                    .
                   </p>
                 )}
               </div>
@@ -1281,7 +1395,8 @@ export function RoleRecordedClassesView({
             </h3>
             {isError && (
               <p className="text-xs text-rose-500">
-                {(error as { message?: string })?.message || 'Failed to load recordings.'}
+                {(error as { message?: string })?.message ||
+                  "Failed to load recordings."}
               </p>
             )}
             {recordings.length === 0 && !isLoading ? (
@@ -1297,16 +1412,20 @@ export function RoleRecordedClassesView({
                     onClick={() => setSelectedRecId(rec.id)}
                     className={`w-full text-left p-3.5 rounded-xl border transition cursor-pointer ${
                       activeRecording?.id === rec.id
-                        ? 'border-violet-500 bg-violet-500/10'
-                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900'
+                        ? "border-violet-500 bg-violet-500/10"
+                        : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
                     }`}
                   >
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
-                      <span className="font-mono text-cyan-400">{rec.courseCode}</span>
+                      <span className="font-mono text-cyan-400">
+                        {rec.courseCode}
+                      </span>
                       <span>{Math.round(rec.durationSeconds / 60)}m</span>
                     </div>
                     <p className="text-xs font-bold mt-1">{rec.title}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{rec.courseTitle}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {rec.courseTitle}
+                    </p>
                   </button>
                 ))}
               </div>
@@ -1334,7 +1453,7 @@ export function TeacherAttendanceWorkspaceView() {
 
   const [latestGenerated, setLatestGenerated] =
     useState<GeneratedAttendanceCodeResult | null>(null);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
+  const [selectedSessionId, setSelectedSessionId] = useState<string>("");
 
   const activeSession =
     sessions.find((s) => s.id === selectedSessionId) || sessions[0] || null;
@@ -1349,8 +1468,8 @@ export function TeacherAttendanceWorkspaceView() {
   const overrideForm = useForm<ManualOverrideValues>({
     resolver: zodResolver(manualOverrideSchema),
     defaultValues: {
-      status: 'PRESENT',
-      correctionReason: '',
+      status: "PRESENT",
+      correctionReason: "",
     },
   });
 
@@ -1365,10 +1484,13 @@ export function TeacherAttendanceWorkspaceView() {
         {/* Generate Expiring 6-Digit Session Attendance Code */}
         <div className="rounded-2xl border border-indigo-500/40 bg-white dark:bg-[#111827] p-6 shadow-sm space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-indigo-400" /> Generate 6-Digit Session Attendance Code (`POST /api/v1/attendance/sessions`)
+            <KeyRound className="w-4 h-4 text-indigo-400" /> Generate 6-Digit
+            Session Attendance Code
           </h2>
           <p className="text-xs text-slate-500">
-            Generates a random 6-digit code for your class. Only the SHA-256 hash (`codeHash`) is stored in MySQL; the plaintext code is displayed below for you to share with students before expiry.
+            Generates a random 6-digit code for your class. Only the SHA-256
+            hash (`codeHash`) is stored in MySQL; the plaintext code is
+            displayed below for you to share with students before expiry.
           </p>
 
           <form
@@ -1384,13 +1506,13 @@ export function TeacherAttendanceWorkspaceView() {
                     setLatestGenerated(res);
                     setSelectedSessionId(res.sessionId);
                   },
-                }
-              )
+                },
+              ),
             )}
             className="grid grid-cols-1 md:grid-cols-4 gap-3"
           >
             <select
-              {...codeForm.register('courseId')}
+              {...codeForm.register("courseId")}
               className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
             >
               <option value="">Select Assigned Course</option>
@@ -1402,7 +1524,7 @@ export function TeacherAttendanceWorkspaceView() {
             </select>
 
             <select
-              {...codeForm.register('liveClassId')}
+              {...codeForm.register("liveClassId")}
               className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
             >
               <option value="">Link to Live Session (Optional)</option>
@@ -1414,7 +1536,7 @@ export function TeacherAttendanceWorkspaceView() {
             </select>
 
             <select
-              {...codeForm.register('expiryMinutes')}
+              {...codeForm.register("expiryMinutes")}
               className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
             >
               {ATTENDANCE_EXPIRY_PRESETS.map((p) => (
@@ -1430,8 +1552,8 @@ export function TeacherAttendanceWorkspaceView() {
               className="py-2 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-indigo-500 to-violet-500"
             >
               {generateCodeMutation.isPending
-                ? 'Generating SHA-256 Code...'
-                : 'Generate 6-Digit Code'}
+                ? "Generating SHA-256 Code..."
+                : "Generate 6-Digit Code"}
             </button>
           </form>
 
@@ -1445,8 +1567,9 @@ export function TeacherAttendanceWorkspaceView() {
                   {latestGenerated.generatedCode}
                 </p>
                 <p className="text-xs text-slate-300 mt-1">
-                  Valid for {latestGenerated.expiryMinutes} minutes (Expires:{' '}
-                  {new Date(latestGenerated.codeExpiresAt).toLocaleTimeString()})
+                  Valid for {latestGenerated.expiryMinutes} minutes (Expires:{" "}
+                  {new Date(latestGenerated.codeExpiresAt).toLocaleTimeString()}
+                  )
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
@@ -1459,10 +1582,10 @@ export function TeacherAttendanceWorkspaceView() {
         {/* Attendance Sessions List & Audited Manual Override */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
-            <h3 className="text-sm font-bold">
-              Attendance Sessions (`GET /api/v1/attendance/sessions`)
-            </h3>
-            {isLoading && <p className="text-xs text-slate-500">Loading sessions...</p>}
+            <h3 className="text-sm font-bold">Attendance Sessions</h3>
+            {isLoading && (
+              <p className="text-xs text-slate-500">Loading sessions...</p>
+            )}
             <div className="space-y-2.5 max-h-[450px] overflow-y-auto pr-1">
               {sessions.map((s) => (
                 <div
@@ -1470,17 +1593,19 @@ export function TeacherAttendanceWorkspaceView() {
                   onClick={() => setSelectedSessionId(s.id)}
                   className={`p-3.5 rounded-xl border cursor-pointer transition ${
                     activeSession?.id === s.id
-                      ? 'border-indigo-500 bg-indigo-500/10'
-                      : 'border-slate-200 dark:border-slate-800'
+                      ? "border-indigo-500 bg-indigo-500/10"
+                      : "border-slate-200 dark:border-slate-800"
                   }`}
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-bold text-indigo-400">{s.courseCode}</span>
+                    <span className="font-mono font-bold text-indigo-400">
+                      {s.courseCode}
+                    </span>
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        s.status === 'OPEN'
-                          ? 'bg-emerald-500/15 text-emerald-400'
-                          : 'bg-slate-500/20 text-slate-400'
+                        s.status === "OPEN"
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : "bg-slate-500/20 text-slate-400"
                       }`}
                     >
                       {s.status}
@@ -1501,11 +1626,15 @@ export function TeacherAttendanceWorkspaceView() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-4">
                   <div>
                     <h3 className="text-sm font-bold">
-                      Session Roster & Manual Override — {activeSession.courseTitle} ({activeSession.sessionDate})
+                      Session Roster & Manual Override —{" "}
+                      {activeSession.courseTitle} ({activeSession.sessionDate})
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Code Expires: {new Date(activeSession.codeExpiresAt).toLocaleTimeString()} • Status:{' '}
-                      <strong>{activeSession.status}</strong>
+                      Code Expires:{" "}
+                      {new Date(
+                        activeSession.codeExpiresAt,
+                      ).toLocaleTimeString()}{" "}
+                      • Status: <strong>{activeSession.status}</strong>
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1513,21 +1642,23 @@ export function TeacherAttendanceWorkspaceView() {
                       type="button"
                       disabled={lowAttendanceAlertMutation.isPending}
                       onClick={() =>
-                        lowAttendanceAlertMutation.mutate({ courseId: activeSession.courseId })
+                        lowAttendanceAlertMutation.mutate({
+                          courseId: activeSession.courseId,
+                        })
                       }
                       className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
                     >
                       {lowAttendanceAlertMutation.isPending
-                        ? 'Scanning <75% Roster...'
-                        : '⚠️ Send <75% Low-Attendance Alerts'}
+                        ? "Scanning <75% Roster..."
+                        : "⚠️ Send <75% Low-Attendance Alerts"}
                     </button>
-                    {activeSession.status === 'OPEN' && (
+                    {activeSession.status === "OPEN" && (
                       <button
                         type="button"
                         onClick={() =>
                           updateStatusMutation.mutate({
                             sessionId: activeSession.id,
-                            status: 'FINALIZED',
+                            status: "FINALIZED",
                           })
                         }
                         className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white"
@@ -1546,17 +1677,18 @@ export function TeacherAttendanceWorkspaceView() {
                         sessionId: activeSession.id,
                         ...vals,
                       },
-                      { onSuccess: () => overrideForm.reset() }
-                    )
+                      { onSuccess: () => overrideForm.reset() },
+                    ),
                   )}
                   className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
                 >
                   <p className="text-xs font-bold flex items-center gap-1.5">
-                    <Edit3 className="w-3.5 h-3.5 text-indigo-400" /> Audited Manual Attendance Override (`PATCH /api/v1/attendance/sessions/:id/override`)
+                    <Edit3 className="w-3.5 h-3.5 text-indigo-400" /> Audited
+                    Manual Attendance Override
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <select
-                      {...overrideForm.register('studentId')}
+                      {...overrideForm.register("studentId")}
                       className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                     >
                       <option value="">Select Enrolled Student</option>
@@ -1568,7 +1700,7 @@ export function TeacherAttendanceWorkspaceView() {
                     </select>
 
                     <select
-                      {...overrideForm.register('status')}
+                      {...overrideForm.register("status")}
                       className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                     >
                       {ATTENDANCE_MARK_STATUS_OPTIONS.map((opt) => (
@@ -1581,7 +1713,7 @@ export function TeacherAttendanceWorkspaceView() {
                     <input
                       type="text"
                       placeholder="Mandatory Audit Reason (min 5 chars)"
-                      {...overrideForm.register('correctionReason')}
+                      {...overrideForm.register("correctionReason")}
                       className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                     />
                   </div>
@@ -1596,8 +1728,8 @@ export function TeacherAttendanceWorkspaceView() {
                     className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white"
                   >
                     {overrideMutation.isPending
-                      ? 'Saving Override & Audit Log...'
-                      : 'Apply Manual Override'}
+                      ? "Saving Override & Audit Log..."
+                      : "Apply Manual Override"}
                   </button>
                 </form>
 
@@ -1609,7 +1741,9 @@ export function TeacherAttendanceWorkspaceView() {
                         <th className="py-2 px-3">Student</th>
                         <th className="py-2 px-3">Status</th>
                         <th className="py-2 px-3">Source</th>
-                        <th className="py-2 px-3">Audit Reason / Corrected By</th>
+                        <th className="py-2 px-3">
+                          Audit Reason / Corrected By
+                        </th>
                         <th className="py-2 px-3 text-right">Marked At</th>
                       </tr>
                     </thead>
@@ -1617,17 +1751,19 @@ export function TeacherAttendanceWorkspaceView() {
                       {activeSession.records.map((r) => (
                         <tr key={r.id}>
                           <td className="py-2.5 px-3 font-semibold">
-                            {r.studentName}{' '}
-                            <span className="text-slate-500 font-normal">({r.studentEmail})</span>
+                            {r.studentName}{" "}
+                            <span className="text-slate-500 font-normal">
+                              ({r.studentEmail})
+                            </span>
                           </td>
                           <td className="py-2.5 px-3">
                             <span
                               className={`px-2 py-0.5 rounded font-bold text-[11px] ${
-                                r.status === 'PRESENT' || r.status === 'EXCUSED'
-                                  ? 'bg-emerald-500/15 text-emerald-400'
-                                  : r.status === 'LATE'
-                                  ? 'bg-amber-500/15 text-amber-400'
-                                  : 'bg-rose-500/15 text-rose-400'
+                                r.status === "PRESENT" || r.status === "EXCUSED"
+                                  ? "bg-emerald-500/15 text-emerald-400"
+                                  : r.status === "LATE"
+                                    ? "bg-amber-500/15 text-amber-400"
+                                    : "bg-rose-500/15 text-rose-400"
                               }`}
                             >
                               {r.status}
@@ -1636,8 +1772,8 @@ export function TeacherAttendanceWorkspaceView() {
                           <td className="py-2.5 px-3 font-mono">{r.source}</td>
                           <td className="py-2.5 px-3 text-slate-500">
                             {r.correctionReason
-                              ? `${r.correctionReason} (${r.correctedByName || 'Teacher'})`
-                              : 'Verified via 6-digit code'}
+                              ? `${r.correctionReason} (${r.correctedByName || "Teacher"})`
+                              : "Verified via 6-digit code"}
                           </td>
                           <td className="py-2.5 px-3 text-right text-slate-500">
                             {new Date(r.markedAt).toLocaleTimeString()}
@@ -1667,26 +1803,28 @@ export function TeacherAttendanceWorkspaceView() {
 export function StudentAttendanceView() {
   const { data: sessions = [], isLoading } = useAttendanceSessionsQuery();
   const submitCodeMutation = useSubmitAttendanceCodeMutation();
-  const [selectedSessionId, setSelectedSessionId] = useState<string>('');
+  const [selectedSessionId, setSelectedSessionId] = useState<string>("");
 
   const codeForm = useForm<SubmitAttendanceCodeValues>({
     resolver: zodResolver(submitAttendanceCodeSchema),
-    defaultValues: { code: '' },
+    defaultValues: { code: "" },
   });
 
-  const openSessions = sessions.filter((s) => s.status === 'OPEN' && !s.myRecord);
-  const activeOpenSessionId = selectedSessionId || openSessions[0]?.id || '';
+  const openSessions = sessions.filter(
+    (s) => s.status === "OPEN" && !s.myRecord,
+  );
+  const activeOpenSessionId = selectedSessionId || openSessions[0]?.id || "";
 
   const totalCount = sessions.length;
   const attendedCount = sessions.filter(
     (s) =>
       s.myRecord &&
-      (s.myRecord.status === 'PRESENT' ||
-        s.myRecord.status === 'LATE' ||
-        s.myRecord.status === 'EXCUSED')
+      (s.myRecord.status === "PRESENT" ||
+        s.myRecord.status === "LATE" ||
+        s.myRecord.status === "EXCUSED"),
   ).length;
   const overallPercent =
-    totalCount > 0 ? ((attendedCount / totalCount) * 100).toFixed(1) : '0.0';
+    totalCount > 0 ? ((attendedCount / totalCount) * 100).toFixed(1) : "0.0";
 
   return (
     <RolePanelShell
@@ -1700,29 +1838,36 @@ export function StudentAttendanceView() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="rounded-2xl border border-cyan-500/30 bg-white dark:bg-[#131127] p-6 flex flex-col justify-between">
             <div>
-              <p className="text-xs text-slate-500">Overall Session Attendance</p>
-              <p className="text-3xl font-extrabold text-cyan-400 mt-1">{overallPercent}%</p>
+              <p className="text-xs text-slate-500">
+                Overall Session Attendance
+              </p>
+              <p className="text-3xl font-extrabold text-cyan-400 mt-1">
+                {overallPercent}%
+              </p>
               <p className="text-xs text-slate-500 mt-1">
                 {attendedCount} of {totalCount} sessions marked Present/Excused
               </p>
             </div>
             <p className="text-[11px] text-emerald-400 mt-4 flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Minimum Certificate Requirement: 75.0%
+              <CheckCircle2 className="w-3.5 h-3.5" /> Minimum Certificate
+              Requirement: 75.0%
             </p>
           </div>
 
           <div className="lg:col-span-2 rounded-2xl border border-violet-500/40 bg-white dark:bg-[#131127] p-6 space-y-4">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-violet-400" /> Attendance Check-In (Enter 6-Digit Class Code)
+              <KeyRound className="w-4 h-4 text-violet-400" /> Attendance
+              Check-In (Enter 6-Digit Class Code)
             </h2>
             <p className="text-xs text-slate-500">
-              Enter the 6-digit code announced by your instructor during the live session. Rate-limited to 5 attempts/minute.
+              Enter the 6-digit code announced by your instructor during the
+              live session. Rate-limited to 5 attempts/minute.
             </p>
 
             {submitCodeMutation.isError && (
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-400">
                 {(submitCodeMutation.error as { message?: string })?.message ||
-                  'Invalid or expired attendance code.'}
+                  "Invalid or expired attendance code."}
               </div>
             )}
 
@@ -1731,7 +1876,7 @@ export function StudentAttendanceView() {
                 if (!activeOpenSessionId) return;
                 submitCodeMutation.mutate(
                   { sessionId: activeOpenSessionId, code: vals.code },
-                  { onSuccess: () => codeForm.reset() }
+                  { onSuccess: () => codeForm.reset() },
                 );
               })}
               className="grid grid-cols-1 sm:grid-cols-3 gap-3"
@@ -1753,7 +1898,7 @@ export function StudentAttendanceView() {
                 type="text"
                 maxLength={6}
                 placeholder="6-Digit Code (e.g. 482910)"
-                {...codeForm.register('code')}
+                {...codeForm.register("code")}
                 className="px-3 py-2.5 rounded-xl text-sm font-mono tracking-widest bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
               />
 
@@ -1762,7 +1907,9 @@ export function StudentAttendanceView() {
                 disabled={!activeOpenSessionId || submitCodeMutation.isPending}
                 className="py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-violet-500 to-cyan-500"
               >
-                {submitCodeMutation.isPending ? 'Verifying Code...' : 'Submit Attendance Code'}
+                {submitCodeMutation.isPending
+                  ? "Verifying Code..."
+                  : "Submit Attendance Code"}
               </button>
             </form>
           </div>
@@ -1773,7 +1920,11 @@ export function StudentAttendanceView() {
           <h3 className="text-sm font-bold mb-4 flex items-center gap-2">
             <Clock className="w-4 h-4 text-cyan-400" /> Your Attendance History
           </h3>
-          {isLoading && <p className="text-xs text-slate-500">Loading your attendance records...</p>}
+          {isLoading && (
+            <p className="text-xs text-slate-500">
+              Loading your attendance records...
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
@@ -1793,7 +1944,9 @@ export function StudentAttendanceView() {
                     <td className="py-2.5 px-3 font-semibold">
                       {s.courseCode} — {s.courseTitle}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-500">{s.teacherName}</td>
+                    <td className="py-2.5 px-3 text-slate-500">
+                      {s.teacherName}
+                    </td>
                     <td className="py-2.5 px-3">{s.status}</td>
                     <td className="py-2.5 px-3">
                       {s.myRecord ? (
@@ -1807,7 +1960,7 @@ export function StudentAttendanceView() {
                       )}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-slate-500">
-                      {s.myRecord ? s.myRecord.source : '—'}
+                      {s.myRecord ? s.myRecord.source : "—"}
                     </td>
                   </tr>
                 ))}

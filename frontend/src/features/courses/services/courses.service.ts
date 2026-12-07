@@ -123,8 +123,28 @@ export const coursesService = {
     basePrice: number;
     minAttendancePercent: number;
     minPassMarksPercent: number;
+    thumbnailUrl?: string | null;
+    coverImageBase64?: string | null;
+    coverImageFileName?: string | null;
+    coverImageMimeType?: 'image/png' | 'image/jpeg' | 'image/webp' | null;
   }): Promise<CourseItem> {
     const res = await apiClient.post<ApiEnvelope<CourseItem>>('/courses', payload);
+    return res.data.data;
+  },
+
+
+  async updateCourseCover(
+    courseId: string,
+    payload: {
+      coverImageBase64: string;
+      coverImageFileName: string;
+      coverImageMimeType: 'image/png' | 'image/jpeg' | 'image/webp';
+    }
+  ): Promise<{ id: string; thumbnailUrl: string }> {
+    const res = await apiClient.patch<ApiEnvelope<{ id: string; thumbnailUrl: string }>>(
+      `/courses/${courseId}/cover`,
+      payload
+    );
     return res.data.data;
   },
 

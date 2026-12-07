@@ -213,6 +213,72 @@ enum NotificationChannel {
 // 1. IDENTITY, ROLES, PERMISSIONS & SESSIONS (C-002, C-003, C-025)
 // ----------------------------------------------------------------------------
 
+
+enum MasterDataScope {
+  INSTITUTE
+  TEACHER
+}
+
+enum MaterialCategory {
+  COURSE_NOTES
+  SUBJECT_NOTES
+  STUDY_MATERIALS
+  ASSIGNMENTS
+  PYQ
+  QUESTION_PAPERS
+  EXAM_PAPERS
+  ANSWER_KEYS
+  PRACTICE_SETS
+  IMPORTANT_DOCUMENTS
+  CIRCULARS
+}
+
+enum BankQuestionType {
+  MCQ
+  MULTI_SELECT
+  TRUE_FALSE
+  SHORT_ANSWER
+  LONG_ANSWER
+  FILL_IN_BLANKS
+  NUMERICAL
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum LessonPlanStatus {
+  DRAFT
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  RESCHEDULED
+}
+
+enum AcademicDoubtStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  ANSWERED
+  RESOLVED
+}
+
+enum AnnouncementScope {
+  GENERAL
+  COURSE
+  BATCH
+  SUBJECT
+}
+
+enum NotificationPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
 model User {
   id              String        @id @default(uuid()) @db.Char(36)
   email           String        @unique @db.VarChar(255)
@@ -263,6 +329,13 @@ model User {
   ticketMessages        SupportTicketMessage[]
   notifications         Notification[]
   auditLogs             AuditLog[]
+  aiDoubtConversations  AiDoubtConversation[]
+  academicDoubtsRaised  AcademicDoubt[]           @relation("DoubtStudent")
+  academicDoubtsAssigned AcademicDoubt[]          @relation("DoubtTeacher")
+  academicDoubtMessages AcademicDoubtMessage[]
+  lessonPlans           LessonPlan[]
+  questionBankItems     QuestionBankItem[]
+  announcementsCreated  Announcement[]
 
   @@index([role, status])
   @@map("users")
@@ -424,6 +497,12 @@ model Course {
   assignments          Assignment[]
   exams                Exam[]
   certificates         Certificate[]
+  subjects             Subject[]
+  questionBankItems    QuestionBankItem[]
+  lessonPlans          LessonPlan[]
+  academicDoubts       AcademicDoubt[]
+  aiDoubtConversations AiDoubtConversation[]
+  announcements        Announcement[]
 
   @@index([status, categoryId])
   @@map("courses")
@@ -484,7 +563,9 @@ model CourseLesson {
 model CourseMaterial {
   id              String   @id @default(uuid()) @db.Char(36)
   courseId        String   @db.Char(36)
-  lessonId        String?  @db.Char(36)
+  lessonId        String?          @db.Char(36)
+  subjectId       String?          @db.Char(36)
+  category        MaterialCategory @default(STUDY_MATERIALS)
   title           String   @db.VarChar(200)
   description     String?  @db.Text
   fileName        String   @db.VarChar(255)
@@ -497,7 +578,8 @@ model CourseMaterial {
   updatedAt       DateTime @updatedAt
 
   course Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  lesson CourseLesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  lesson  CourseLesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  subject Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
 
   @@index([courseId])
   @@map("course_materials")
@@ -761,6 +843,9 @@ model LiveClass {
   id               String          @id @default(uuid()) @db.Char(36)
   courseId         String          @db.Char(36)
   teacherId        String          @db.Char(36)
+  subjectId        String?         @db.Char(36)
+  batchLabel       String?         @db.VarChar(80)
+  recordingEnabled Boolean         @default(false)
   title            String          @db.VarChar(200)
   description      String?         @db.Text
   scheduledStartAt DateTime
@@ -773,6 +858,7 @@ model LiveClass {
 
   course             Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
   teacher            User                   @relation(fields: [teacherId], references: [id])
+  subject            Subject?               @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   participants       LiveClassParticipant[]
   recordings         ClassRecording[]
   attendanceSessions AttendanceSession[]
@@ -1022,7 +1108,11 @@ model Notification {
   title           String              @db.VarChar(200)
   body            String              @db.Text
   channel         NotificationChannel @default(IN_APP)
+  category        String               @default("ACADEMIC") @db.VarChar(48)
+  priority        NotificationPriority @default(NORMAL)
+  actionUrl       String?              @db.VarChar(255)
   readAt          DateTime?
+  dismissedAt     DateTime?
   sentAt          DateTime            @default(now())
 
   recipient User @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
@@ -1049,4 +1139,246 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorUserId, createdAt])
   @@map("audit_logs")
+}
+
+// ----------------------------------------------------------------------------
+// 8. ACADEMIC MASTER DATA, QUESTION BANK, LESSON PLANNER, DOUBTS & AI TUTOR
+// ----------------------------------------------------------------------------
+
+model Subject {
+  id           String          @id @default(uuid()) @db.Char(36)
+  courseId     String          @db.Char(36)
+  name         String          @db.VarChar(150)
+  code         String          @db.VarChar(32)
+  description  String?         @db.Text
+  syllabus     String?         @db.Text
+  scope        MasterDataScope @default(INSTITUTE)
+  isArchived   Boolean         @default(false)
+  createdById  String          @db.Char(36)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  course               Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  chapters             Chapter[]
+  materials            CourseMaterial[]
+  liveClasses          LiveClass[]
+  questionBankItems    QuestionBankItem[]
+  lessonPlans          LessonPlan[]
+  academicDoubts       AcademicDoubt[]
+  aiDoubtConversations AiDoubtConversation[]
+  announcements        Announcement[]
+
+  @@unique([courseId, code])
+  @@index([courseId, isArchived])
+  @@map("subjects")
+}
+
+model Chapter {
+  id           String          @id @default(uuid()) @db.Char(36)
+  subjectId    String          @db.Char(36)
+  title        String          @db.VarChar(200)
+  description  String?         @db.Text
+  sortOrder    Int             @default(1)
+  scope        MasterDataScope @default(TEACHER)
+  isArchived   Boolean         @default(false)
+  createdById  String          @db.Char(36)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  subject           Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics            Topic[]
+  questionBankItems QuestionBankItem[]
+  lessonPlans       LessonPlan[]
+
+  @@index([subjectId, sortOrder])
+  @@map("chapters")
+}
+
+model Topic {
+  id                 String          @id @default(uuid()) @db.Char(36)
+  chapterId          String          @db.Char(36)
+  title              String          @db.VarChar(200)
+  learningObjectives String?         @db.Text
+  tagsJson           String?         @db.Text
+  scope              MasterDataScope @default(TEACHER)
+  isArchived         Boolean         @default(false)
+  createdById        String          @db.Char(36)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  chapter           Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  questionBankItems QuestionBankItem[]
+  lessonPlans       LessonPlan[]
+
+  @@index([chapterId])
+  @@map("topics")
+}
+
+model QuestionBankItem {
+  id                  String             @id @default(uuid()) @db.Char(36)
+  courseId            String             @db.Char(36)
+  subjectId           String?            @db.Char(36)
+  chapterId           String?            @db.Char(36)
+  topicId             String?            @db.Char(36)
+  questionType        BankQuestionType   @default(MCQ)
+  difficulty          QuestionDifficulty @default(MEDIUM)
+  prompt              String             @db.Text
+  optionsJson         String?            @db.LongText
+  correctAnswerJson   String             @db.LongText
+  explanation         String?            @db.Text
+  marks               Decimal            @default(1.00) @db.Decimal(6, 2)
+  negativeMarks       Decimal            @default(0.00) @db.Decimal(6, 2)
+  referenceMaterialId String?            @db.Char(36)
+  tagsJson            String?            @db.Text
+  isLockedInExam      Boolean            @default(false)
+  isArchived          Boolean            @default(false)
+  createdById         String             @db.Char(36)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subject   Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  chapter   Chapter? @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topic     Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([courseId, subjectId, difficulty])
+  @@index([questionType, isArchived])
+  @@map("question_bank_items")
+}
+
+model LessonPlan {
+  id                 String           @id @default(uuid()) @db.Char(36)
+  courseId           String           @db.Char(36)
+  subjectId          String?          @db.Char(36)
+  chapterId          String?          @db.Char(36)
+  topicId            String?          @db.Char(36)
+  courseLessonId     String?          @db.Char(36)
+  teacherId          String           @db.Char(36)
+  title              String           @db.VarChar(200)
+  description        String?          @db.Text
+  learningObjectives String?          @db.Text
+  plannedDate        DateTime
+  estimatedMinutes   Int              @default(60)
+  teachingMethod     String           @default("INTERACTIVE_LECTURE") @db.VarChar(80)
+  materialIdsJson    String?          @db.Text
+  assignmentId       String?          @db.Char(36)
+  status             LessonPlanStatus @default(DRAFT)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  chapter Chapter? @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topic   Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  teacher User     @relation(fields: [teacherId], references: [id])
+
+  @@index([teacherId, plannedDate])
+  @@index([courseId, status])
+  @@map("lesson_plans")
+}
+
+model AcademicDoubt {
+  id                String               @id @default(uuid()) @db.Char(36)
+  courseId          String               @db.Char(36)
+  subjectId         String?              @db.Char(36)
+  batchLabel        String?              @db.VarChar(80)
+  studentId         String               @db.Char(36)
+  assignedTeacherId String?              @db.Char(36)
+  title             String               @db.VarChar(200)
+  questionText      String               @db.Text
+  attachmentKey     String?              @db.VarChar(500)
+  attachmentName    String?              @db.VarChar(255)
+  priority          NotificationPriority @default(NORMAL)
+  status            AcademicDoubtStatus  @default(PENDING)
+  answeredAt        DateTime?
+  resolvedAt        DateTime?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  course          Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subject         Subject?               @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  student         User                   @relation("DoubtStudent", fields: [studentId], references: [id])
+  assignedTeacher User?                  @relation("DoubtTeacher", fields: [assignedTeacherId], references: [id], onDelete: SetNull)
+  messages        AcademicDoubtMessage[]
+
+  @@index([courseId, status])
+  @@index([studentId, status])
+  @@index([assignedTeacherId, status])
+  @@map("academic_doubts")
+}
+
+model AcademicDoubtMessage {
+  id             String   @id @default(uuid()) @db.Char(36)
+  doubtId        String   @db.Char(36)
+  senderId       String   @db.Char(36)
+  message        String   @db.Text
+  attachmentKey  String?  @db.VarChar(500)
+  attachmentName String?  @db.VarChar(255)
+  createdAt      DateTime @default(now())
+
+  doubt  AcademicDoubt @relation(fields: [doubtId], references: [id], onDelete: Cascade)
+  sender User          @relation(fields: [senderId], references: [id])
+
+  @@index([doubtId, createdAt])
+  @@map("academic_doubt_messages")
+}
+
+model AiDoubtConversation {
+  id             String   @id @default(uuid()) @db.Char(36)
+  studentId      String   @db.Char(36)
+  courseId       String?  @db.Char(36)
+  subjectId      String?  @db.Char(36)
+  title          String   @db.VarChar(200)
+  provider       String   @default("GEMINI") @db.VarChar(32)
+  totalTokens    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  student  User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course   Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  subject  Subject?         @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  messages AiDoubtMessage[]
+
+  @@index([studentId, updatedAt])
+  @@map("ai_doubt_conversations")
+}
+
+model AiDoubtMessage {
+  id             String   @id @default(uuid()) @db.Char(36)
+  conversationId String   @db.Char(36)
+  role           String   @db.VarChar(16)
+  content        String   @db.LongText
+  attachmentName String?  @db.VarChar(255)
+  attachmentMime String?  @db.VarChar(120)
+  tokensUsed     Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  conversation AiDoubtConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("ai_doubt_messages")
+}
+
+model Announcement {
+  id          String               @id @default(uuid()) @db.Char(36)
+  title       String               @db.VarChar(200)
+  body        String               @db.Text
+  scope       AnnouncementScope    @default(GENERAL)
+  courseId    String?              @db.Char(36)
+  subjectId   String?              @db.Char(36)
+  batchLabel  String?              @db.VarChar(80)
+  priority    NotificationPriority @default(NORMAL)
+  publishAt   DateTime             @default(now())
+  createdById String               @db.Char(36)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  course    Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  subject   Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([scope, publishAt])
+  @@index([courseId, publishAt])
+  @@map("announcements")
 }

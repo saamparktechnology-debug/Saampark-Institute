@@ -30,6 +30,34 @@ export function useCreateLiveClassMutation() {
   });
 }
 
+export function useUpdateLiveClassMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      liveClassId,
+      payload,
+    }: {
+      liveClassId: string;
+      payload: Parameters<typeof liveLearningService.updateLiveClass>[1];
+    }) => liveLearningService.updateLiveClass(liveClassId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.liveLearning.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboards.all });
+    },
+  });
+}
+
+export function useCancelLiveClassMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (liveClassId: string) => liveLearningService.cancelLiveClass(liveClassId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.liveLearning.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboards.all });
+    },
+  });
+}
+
 export function useUpdateLiveClassStatusMutation() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -146,10 +146,10 @@ export function AdminReportsAndExportsView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-400" /> Export Platform Datasets (`GET /api/v1/system/reports/export`)
+                <FileSpreadsheet className="w-4 h-4 text-emerald-400" /> Export Platform Datasets
               </h2>
               <p className="text-xs text-slate-500">
-                Generates formula-injection-sanitized CSV or structured JSON exports directly from MySQL and logs an `ADMIN_REPORT_EXPORTED` audit entry.
+                Generates formula-injection-sanitized CSV or structured JSON exports directly and logs an `ADMIN_REPORT_EXPORTED` audit entry.
               </p>
             </div>
             <button
@@ -382,7 +382,7 @@ export function AdminAuditLogsExplorerView() {
 
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6">
           <h2 className="text-sm font-bold mb-4 flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-emerald-400" /> Immutable Audit Events (`GET /api/v1/system/audit-logs`)
+            <ShieldAlert className="w-4 h-4 text-emerald-400" /> Immutable Audit Events
           </h2>
           {isLoading && <p className="text-xs text-slate-500">Loading audit events...</p>}
 
@@ -500,7 +500,7 @@ export function AdminPlatformSettingsView() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-bold flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-emerald-400" /> Omnichannel Email, WhatsApp & DLT SMS Control Center (`GET/PATCH /api/v1/notifications/settings`)
+                <MessageSquare className="w-4 h-4 text-emerald-400" /> Omnichannel Email, WhatsApp & DLT SMS Control Center
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Turn WhatsApp, Email, DLT Transactional SMS (kept OFF while DLT registration is pending), and In-App notifications ON or OFF globally or per course event.
@@ -825,7 +825,7 @@ export function AdminPlatformSettingsView() {
 
                 <div className="lg:col-span-2 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5">
                   <h3 className="text-xs font-bold">
-                    Recent Omnichannel Delivery Logs (`GET /api/v1/notifications/delivery-logs`)
+                    Recent Omnichannel Delivery Logs
                   </h3>
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs">
                     {deliveryLogs.length === 0 ? (
@@ -881,7 +881,7 @@ export function AdminPlatformSettingsView() {
         {vpsHealth && (
           <div className="rounded-2xl border border-emerald-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Server className="w-4 h-4 text-emerald-400" /> Hostinger VPS Runtime & Adapter Readiness (`GET /api/v1/system/vps-readiness`)
+              <Server className="w-4 h-4 text-emerald-400" /> Hostinger VPS Runtime & Adapter Readiness
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900">
@@ -922,7 +922,7 @@ export function AdminPlatformSettingsView() {
         {/* Configurable Operational Settings Form */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <Settings className="w-4 h-4 text-cyan-400" /> Institute Operational Thresholds (`GET/PATCH /api/v1/system/settings`)
+            <Settings className="w-4 h-4 text-cyan-400" /> Institute Operational Thresholds
           </h2>
           {isLoading && <p className="text-xs text-slate-500">Loading platform settings...</p>}
 

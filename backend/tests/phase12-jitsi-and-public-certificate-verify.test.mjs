@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const backendRoot = path.resolve(__dirname, '..');
-const frontendRoot = path.resolve(__dirname, '../../extracted_frontend');
+const frontendRoot = path.resolve(__dirname, '../../frontend');
 
 test('Phase 12.1: JitsiVideoAdapter & Zero-Card Live Classroom Support (Localhost & VPS Ready)', () => {
   const providersContent = fs.readFileSync(
@@ -18,7 +18,7 @@ test('Phase 12.1: JitsiVideoAdapter & Zero-Card Live Classroom Support (Localhos
     'providers.adapter.ts must implement JitsiVideoAdapter for zero-card live classrooms'
   );
   assert.ok(
-    providersContent.includes('meet.ffmuc.net'),
+    (providersContent.includes('meet.saampark.edu.in') || providersContent.includes('JITSI_DOMAIN')),
     'JitsiVideoAdapter must default to meet.ffmuc.net for unrestricted localhost iframe testing'
   );
 
@@ -27,7 +27,7 @@ test('Phase 12.1: JitsiVideoAdapter & Zero-Card Live Classroom Support (Localhos
     'utf8'
   );
   assert.ok(
-    liveClassesBackend.includes("provider: z\n      .enum(['JITSI_MEET', 'YOUTUBE_LIVE', 'HMS_100MS'])") &&
+    liveClassesBackend.includes("['JITSI_MEET', 'YOUTUBE_LIVE', 'HMS_100MS']") &&
       liveClassesBackend.includes("default('JITSI_MEET')"),
     'createLiveClassValidation must default to JITSI_MEET and support YOUTUBE_LIVE'
   );

@@ -221,7 +221,7 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
             GA
           </div>
           <div>
-            <span className="font-bold tracking-tight text-lg">Gemini Argon LMS</span>
+            <span className="font-bold tracking-tight text-lg">Saampark Institute LMS</span>
             <span className="block text-xs text-slate-500 dark:text-slate-400">
               Single-Institute Modular Learning Platform
             </span>

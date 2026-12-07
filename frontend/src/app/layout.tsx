@@ -3,9 +3,9 @@ import './globals.css';
 import { AppProviders } from '@/providers/AppProviders';
 
 export const metadata: Metadata = {
-  title: 'Gemini Argon — Online Learning Platform',
+  title: 'Saampark Institute Private Limited — LMS',
   description:
-    'Role-based Online Learning Platform with Admin, Student, Teacher Cockpit, and Support Team Command Center.',
+    'Saampark Institute Private Limited Learning Management System for Students, Teachers, Administrators, and Support.',
 };
 
 const themeInitScript = `

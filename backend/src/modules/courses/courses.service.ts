@@ -1,10 +1,20 @@
-import { Prisma, CourseStatus } from '@prisma/client';
-import { prisma } from '../../config/prisma';
-import { AuthenticatedActor } from '../../types/express';
-import { ApiError } from '../../utils/ApiError';
-import { parsePaginationAndFilters, buildPaginationMeta } from '../../utils/pagination';
-import { assertCourseAccessScope } from '../../middlewares/auth.middleware';
-import { OmnichannelMessagingService } from '../../integrations/messaging.adapter';
+import crypto from "crypto";
+import path from "path";
+import { env } from "../../config/env";
+import {
+  LocalVpsStorageAdapter,
+  sanitizeFileName,
+} from "../../integrations/storage.adapter";
+import { Prisma, CourseStatus } from "@prisma/client";
+import { prisma } from "../../config/prisma";
+import { AuthenticatedActor } from "../../types/express";
+import { ApiError } from "../../utils/ApiError";
+import {
+  parsePaginationAndFilters,
+  buildPaginationMeta,
+} from "../../utils/pagination";
+import { assertCourseAccessScope } from "../../middlewares/auth.middleware";
+import { OmnichannelMessagingService } from "../../integrations/messaging.adapter";
 import {
   CourseCategoryDto,
   CourseSummaryDto,
@@ -15,31 +25,72 @@ import {
   TeacherCohortStudentDto,
   CourseDoubtThreadDto,
   CourseDoubtReplyDto,
-} from './courses.types';
+} from "./courses.types";
 
 /**
  * Pure helper to calculate course completion percentage from completed lesson IDs and total lessons.
  */
 export function calculateLessonProgressPercent(
   completedLessonCount: number,
-  totalLessonsCount: number
+  totalLessonsCount: number,
 ): number {
   if (totalLessonsCount <= 0) return 0;
   const pct = (completedLessonCount / totalLessonsCount) * 100;
   return Math.min(100, Math.max(0, Number(pct.toFixed(2))));
 }
 
+const coverStorageAdapter = new LocalVpsStorageAdapter(
+  env.JWT_ACCESS_SECRET,
+  env.LOCAL_UPLOAD_DIR,
+);
+
+const ALLOWED_COVER_MIMES: Record<string, string> = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+};
+
+function saveCoverImageToDisk(payload: {
+  coverImageBase64?: string | null;
+  coverImageFileName?: string | null;
+  coverImageMimeType?: string | null;
+}): string | null {
+  if (!payload.coverImageBase64) return null;
+  const mime = payload.coverImageMimeType || "image/jpeg";
+  const ext = ALLOWED_COVER_MIMES[mime];
+  if (!ext) {
+    throw ApiError.badRequest("Course cover must be PNG, JPEG, or WebP.");
+  }
+  const baseName = sanitizeFileName(
+    payload.coverImageFileName || `cover${ext}`,
+  );
+  const finalName = `${crypto.randomUUID()}-${baseName.endsWith(ext) ? baseName : baseName + ext}`;
+  const storageKey = `courses/covers/${finalName}`;
+  const saved = coverStorageAdapter.saveUploadedFileBuffer(
+    storageKey,
+    payload.coverImageBase64,
+  );
+  if (!saved) {
+    throw ApiError.badRequest(
+      "Failed to persist course cover image to storage.",
+    );
+  }
+  return `/api/v1/courses/covers/${encodeURIComponent(finalName)}`;
+}
+
 export class CoursesService {
-  static async listCategories(actor: AuthenticatedActor): Promise<CourseCategoryDto[]> {
+  static async listCategories(
+    actor: AuthenticatedActor,
+  ): Promise<CourseCategoryDto[]> {
     const where: Prisma.CourseCategoryWhereInput =
-      actor.role === 'ADMIN' ? {} : { isActive: true };
+      actor.role === "ADMIN" ? {} : { isActive: true };
 
     const categories = await prisma.courseCategory.findMany({
       where,
       include: {
         _count: { select: { courses: true } },
       },
-      orderBy: { name: 'asc' },
+      orderBy: { name: "asc" },
     });
 
     return categories.map((cat) => ({
@@ -54,10 +105,17 @@ export class CoursesService {
 
   static async createCategory(
     actor: AuthenticatedActor,
-    payload: { name: string; slug: string; description?: string; isActive?: boolean }
+    payload: {
+      name: string;
+      slug: string;
+      description?: string;
+      isActive?: boolean;
+    },
   ): Promise<CourseCategoryDto> {
-    if (actor.role !== 'ADMIN') {
-      throw ApiError.forbidden('Only administrators can create course categories.');
+    if (actor.role !== "ADMIN") {
+      throw ApiError.forbidden(
+        "Only administrators can create course categories.",
+      );
     }
 
     const created = await prisma.$transaction(async (tx) => {
@@ -73,8 +131,8 @@ export class CoursesService {
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'COURSE_CATEGORY_CREATED',
-          entityType: 'CourseCategory',
+          action: "COURSE_CATEGORY_CREATED",
+          entityType: "CourseCategory",
           entityId: cat.id,
           afterDataJson: JSON.stringify({ name: cat.name, slug: cat.slug }),
         },
@@ -100,26 +158,30 @@ export class CoursesService {
    * - STUDENT: Published catalog courses + own enrolled courses.
    * - SUPPORT: Read-only published and active courses for ticket lookup.
    */
-  static async listCourses(actor: AuthenticatedActor, rawQuery: Record<string, unknown>) {
-    const { page, limit, skip, sortBy, sortOrder, filters } = parsePaginationAndFilters(
-      rawQuery,
-      ['status', 'categoryId', 'level', 'search'],
-      ['createdAt', 'title', 'basePrice'],
-      'createdAt'
-    );
+  static async listCourses(
+    actor: AuthenticatedActor,
+    rawQuery: Record<string, unknown>,
+  ) {
+    const { page, limit, skip, sortBy, sortOrder, filters } =
+      parsePaginationAndFilters(
+        rawQuery,
+        ["status", "categoryId", "level", "search"],
+        ["createdAt", "title", "basePrice"],
+        "createdAt",
+      );
 
     const where: Prisma.CourseWhereInput = {};
 
-    if (actor.role === 'TEACHER') {
+    if (actor.role === "TEACHER") {
       where.teacherAssignments = {
         some: {
           teacherId: actor.id,
-          status: 'ACTIVE',
+          status: "ACTIVE",
         },
       };
-    } else if (actor.role === 'STUDENT') {
-      where.status = 'PUBLISHED';
-    } else if (actor.role === 'ADMIN' && filters.status) {
+    } else if (actor.role === "STUDENT") {
+      where.status = "PUBLISHED";
+    } else if (actor.role === "ADMIN" && filters.status) {
       where.status = filters.status as CourseStatus;
     }
 
@@ -146,14 +208,14 @@ export class CoursesService {
         include: {
           category: { select: { id: true, name: true, slug: true } },
           teacherAssignments: {
-            where: { status: 'ACTIVE' },
+            where: { status: "ACTIVE" },
             include: {
               teacher: { select: { id: true, fullName: true, email: true } },
             },
           },
           paymentPlanTemplates: {
             where: { isActive: true },
-            orderBy: { installmentCount: 'asc' },
+            orderBy: { installmentCount: "asc" },
           },
           _count: {
             select: { enrollments: true },
@@ -212,24 +274,26 @@ export class CoursesService {
    */
   static async getCourseDetail(
     actor: AuthenticatedActor,
-    courseId: string
+    courseId: string,
   ): Promise<CourseSummaryDto> {
     const course = await prisma.course.findUnique({
       where: { id: courseId },
       include: {
         category: { select: { id: true, name: true, slug: true } },
         teacherAssignments: {
-          where: { status: 'ACTIVE' },
-          include: { teacher: { select: { id: true, fullName: true, email: true } } },
+          where: { status: "ACTIVE" },
+          include: {
+            teacher: { select: { id: true, fullName: true, email: true } },
+          },
         },
         paymentPlanTemplates: {
           where: { isActive: true },
-          orderBy: { installmentCount: 'asc' },
+          orderBy: { installmentCount: "asc" },
         },
         sections: {
-          orderBy: { sortOrder: 'asc' },
+          orderBy: { sortOrder: "asc" },
           include: {
-            lessons: { orderBy: { sortOrder: 'asc' } },
+            lessons: { orderBy: { sortOrder: "asc" } },
           },
         },
         _count: { select: { enrollments: true } },
@@ -237,15 +301,17 @@ export class CoursesService {
     });
 
     if (!course) {
-      throw ApiError.notFound('Course not found');
+      throw ApiError.notFound("Course not found");
     }
 
-    if (actor.role === 'TEACHER') {
-      const isAssigned = course.teacherAssignments.some((ta) => ta.teacherId === actor.id);
+    if (actor.role === "TEACHER") {
+      const isAssigned = course.teacherAssignments.some(
+        (ta) => ta.teacherId === actor.id,
+      );
       if (!isAssigned) {
         throw ApiError.forbidden(
-          'Teachers may only inspect courses actively assigned to them.',
-          'RESOURCE_FORBIDDEN'
+          "Teachers may only inspect courses actively assigned to them.",
+          "RESOURCE_FORBIDDEN",
         );
       }
     }
@@ -254,12 +320,12 @@ export class CoursesService {
     let completedLessonIds: string[] = [];
     let studentProgressPercent: string | undefined;
 
-    if (actor.role === 'STUDENT') {
+    if (actor.role === "STUDENT") {
       const enrollment = await prisma.enrollment.findFirst({
         where: {
           courseId: course.id,
           studentId: actor.id,
-          status: { in: ['ACTIVE', 'COMPLETED'] },
+          status: { in: ["ACTIVE", "COMPLETED"] },
         },
         select: { id: true, progressPercent: true },
       });
@@ -268,11 +334,11 @@ export class CoursesService {
         studentProgressPercent = enrollment.progressPercent.toFixed(2);
         const progressLog = await prisma.auditLog.findFirst({
           where: {
-            action: 'LESSON_PROGRESS_UPDATED',
-            entityType: 'Enrollment',
+            action: "LESSON_PROGRESS_UPDATED",
+            entityType: "Enrollment",
             entityId: enrollment.id,
           },
-          orderBy: { createdAt: 'desc' },
+          orderBy: { createdAt: "desc" },
         });
         if (progressLog?.afterDataJson) {
           try {
@@ -298,7 +364,10 @@ export class CoursesService {
       description: sec.description,
       sortOrder: sec.sortOrder,
       lessons: sec.lessons
-        .filter((l) => actor.role !== 'STUDENT' || studentHasActiveAccess || l.isPreview)
+        .filter(
+          (l) =>
+            actor.role !== "STUDENT" || studentHasActiveAccess || l.isPreview,
+        )
         .map((l) => ({
           id: l.id,
           sectionId: l.sectionId,
@@ -361,10 +430,12 @@ export class CoursesService {
     actor: AuthenticatedActor,
     courseId: string,
     lessonId: string,
-    completed?: boolean
+    completed?: boolean,
   ): Promise<CourseLessonProgressDto> {
-    if (actor.role !== 'STUDENT') {
-      throw ApiError.forbidden('Only enrolled students can track personal lesson completion.');
+    if (actor.role !== "STUDENT") {
+      throw ApiError.forbidden(
+        "Only enrolled students can track personal lesson completion.",
+      );
     }
 
     const [enrollment, sections] = await Promise.all([
@@ -372,7 +443,7 @@ export class CoursesService {
         where: {
           courseId,
           studentId: actor.id,
-          status: { in: ['ACTIVE', 'COMPLETED'] },
+          status: { in: ["ACTIVE", "COMPLETED"] },
         },
       }),
       prisma.courseSection.findMany({
@@ -382,27 +453,31 @@ export class CoursesService {
     ]);
 
     if (!enrollment) {
-      throw ApiError.forbidden('An active enrollment is required to record lesson progress.');
+      throw ApiError.forbidden(
+        "An active enrollment is required to record lesson progress.",
+      );
     }
 
     const allLessonIds = sections.flatMap((s) => s.lessons.map((l) => l.id));
     if (!allLessonIds.includes(lessonId)) {
-      throw ApiError.notFound('Lesson not found in this course.');
+      throw ApiError.notFound("Lesson not found in this course.");
     }
 
     const latestLog = await prisma.auditLog.findFirst({
       where: {
-        action: 'LESSON_PROGRESS_UPDATED',
-        entityType: 'Enrollment',
+        action: "LESSON_PROGRESS_UPDATED",
+        entityType: "Enrollment",
         entityId: enrollment.id,
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
 
     const completedSet = new Set<string>();
     if (latestLog?.afterDataJson) {
       try {
-        const parsed = JSON.parse(latestLog.afterDataJson) as { completedLessonIds?: string[] };
+        const parsed = JSON.parse(latestLog.afterDataJson) as {
+          completedLessonIds?: string[];
+        };
         if (Array.isArray(parsed.completedLessonIds)) {
           for (const id of parsed.completedLessonIds) {
             if (allLessonIds.includes(id)) {
@@ -428,7 +503,7 @@ export class CoursesService {
     const totalLessons = allLessonIds.length;
     const progressNumber = calculateLessonProgressPercent(
       completedLessonIds.length,
-      totalLessons
+      totalLessons,
     );
 
     const updatedEnrollment = await prisma.$transaction(async (tx) => {
@@ -436,16 +511,17 @@ export class CoursesService {
         where: { id: enrollment.id },
         data: {
           progressPercent: new Prisma.Decimal(progressNumber.toFixed(2)),
-          status: progressNumber >= 100 ? 'COMPLETED' : 'ACTIVE',
-          completedAt: progressNumber >= 100 ? enrollment.completedAt || new Date() : null,
+          status: progressNumber >= 100 ? "COMPLETED" : "ACTIVE",
+          completedAt:
+            progressNumber >= 100 ? enrollment.completedAt || new Date() : null,
         },
       });
 
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'LESSON_PROGRESS_UPDATED',
-          entityType: 'Enrollment',
+          action: "LESSON_PROGRESS_UPDATED",
+          entityType: "Enrollment",
           entityId: enrollment.id,
           afterDataJson: JSON.stringify({
             courseId,
@@ -475,18 +551,20 @@ export class CoursesService {
    * Lists the student cohort roster across the teacher's assigned courses (or all courses for Admin).
    */
   static async listTeacherStudentsRoster(
-    actor: AuthenticatedActor
+    actor: AuthenticatedActor,
   ): Promise<TeacherCohortStudentDto[]> {
-    if (actor.role !== 'TEACHER' && actor.role !== 'ADMIN') {
-      throw ApiError.forbidden('Only Teachers and Administrators can view the cohort student roster.');
+    if (actor.role !== "TEACHER" && actor.role !== "ADMIN") {
+      throw ApiError.forbidden(
+        "Only Teachers and Administrators can view the cohort student roster.",
+      );
     }
 
     const where: Prisma.EnrollmentWhereInput =
-      actor.role === 'TEACHER'
+      actor.role === "TEACHER"
         ? {
             course: {
               teacherAssignments: {
-                some: { teacherId: actor.id, status: 'ACTIVE' },
+                some: { teacherId: actor.id, status: "ACTIVE" },
               },
             },
           }
@@ -494,7 +572,7 @@ export class CoursesService {
 
     const enrollments = await prisma.enrollment.findMany({
       where,
-      orderBy: { enrolledAt: 'desc' },
+      orderBy: { enrolledAt: "desc" },
       include: {
         student: {
           select: {
@@ -515,11 +593,11 @@ export class CoursesService {
       enrollmentIds.length > 0
         ? await prisma.auditLog.findMany({
             where: {
-              action: 'COURSE_ONBOARDING_UPDATED',
-              entityType: 'Enrollment',
+              action: "COURSE_ONBOARDING_UPDATED",
+              entityType: "Enrollment",
               entityId: { in: enrollmentIds },
             },
-            orderBy: { createdAt: 'desc' },
+            orderBy: { createdAt: "desc" },
           })
         : [];
 
@@ -527,7 +605,9 @@ export class CoursesService {
     for (const log of onboardingLogs) {
       if (log.afterDataJson) {
         try {
-          const parsed = JSON.parse(log.afterDataJson) as { completedAt?: string | null };
+          const parsed = JSON.parse(log.afterDataJson) as {
+            completedAt?: string | null;
+          };
           if (parsed.completedAt) {
             onboardingCompletedSet.add(log.entityId);
           }
@@ -539,7 +619,7 @@ export class CoursesService {
 
     return enrollments.map((e) => {
       const paidInstallmentsCount = e.installments.filter(
-        (i) => i.status === 'PAID'
+        (i) => i.status === "PAID",
       ).length;
       return {
         enrollmentId: e.id,
@@ -568,17 +648,19 @@ export class CoursesService {
   static async broadcastCourseAnnouncement(
     actor: AuthenticatedActor,
     courseId: string,
-    payload: { title: string; body: string }
+    payload: { title: string; body: string },
   ) {
-    if (actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
-      throw ApiError.forbidden('Only Administrators or assigned Teachers can broadcast course announcements.');
+    if (actor.role !== "ADMIN" && actor.role !== "TEACHER") {
+      throw ApiError.forbidden(
+        "Only Administrators or assigned Teachers can broadcast course announcements.",
+      );
     }
     await assertCourseAccessScope(actor, courseId);
 
     return OmnichannelMessagingService.dispatchToCourseCohort({
       actorId: actor.id,
       courseId,
-      eventType: 'COURSE_ANNOUNCEMENT',
+      eventType: "COURSE_ANNOUNCEMENT",
       title: payload.title,
       body: payload.body,
     });
@@ -597,16 +679,19 @@ export class CoursesService {
       shortDescription: string;
       description: string;
       thumbnailUrl?: string | null;
+      coverImageBase64?: string | null;
+      coverImageFileName?: string | null;
+      coverImageMimeType?: string | null;
       level: string;
       language: string;
       basePrice: number;
       currency: string;
       minAttendancePercent: number;
       minPassMarksPercent: number;
-    }
+    },
   ): Promise<CourseSummaryDto> {
-    if (actor.role !== 'ADMIN') {
-      throw ApiError.forbidden('Only administrators can create courses.');
+    if (actor.role !== "ADMIN") {
+      throw ApiError.forbidden("Only administrators can create courses.");
     }
 
     const createdCourseId = await prisma.$transaction(async (tx) => {
@@ -618,19 +703,24 @@ export class CoursesService {
           slug: payload.slug.toLowerCase(),
           shortDescription: payload.shortDescription,
           description: payload.description,
-          thumbnailUrl: payload.thumbnailUrl || null,
+          thumbnailUrl:
+            saveCoverImageToDisk(payload) || payload.thumbnailUrl || null,
           level: payload.level,
           language: payload.language,
           basePrice: new Prisma.Decimal(payload.basePrice.toFixed(2)),
           currency: payload.currency,
-          status: 'DRAFT',
-          minAttendancePercent: new Prisma.Decimal(payload.minAttendancePercent.toFixed(2)),
-          minPassMarksPercent: new Prisma.Decimal(payload.minPassMarksPercent.toFixed(2)),
+          status: "DRAFT",
+          minAttendancePercent: new Prisma.Decimal(
+            payload.minAttendancePercent.toFixed(2),
+          ),
+          minPassMarksPercent: new Prisma.Decimal(
+            payload.minPassMarksPercent.toFixed(2),
+          ),
           createdById: actor.id,
           paymentPlanTemplates: {
             create: {
-              name: 'Standard Full Payment',
-              planType: 'FULL',
+              name: "Standard Full Payment",
+              planType: "FULL",
               installmentCount: 1,
               totalAmount: new Prisma.Decimal(payload.basePrice.toFixed(2)),
               currency: payload.currency,
@@ -644,8 +734,8 @@ export class CoursesService {
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'COURSE_CREATED',
-          entityType: 'Course',
+          action: "COURSE_CREATED",
+          entityType: "Course",
           entityId: course.id,
           afterDataJson: JSON.stringify({
             code: course.code,
@@ -664,16 +754,18 @@ export class CoursesService {
   static async updateCourseStatus(
     actor: AuthenticatedActor,
     courseId: string,
-    status: CourseStatus
+    status: CourseStatus,
   ): Promise<CourseSummaryDto> {
-    if (actor.role !== 'ADMIN') {
-      throw ApiError.forbidden('Only administrators can publish or archive courses.');
+    if (actor.role !== "ADMIN") {
+      throw ApiError.forbidden(
+        "Only administrators can publish or archive courses.",
+      );
     }
 
     await prisma.$transaction(async (tx) => {
       const existing = await tx.course.findUnique({ where: { id: courseId } });
       if (!existing) {
-        throw ApiError.notFound('Course not found');
+        throw ApiError.notFound("Course not found");
       }
 
       await tx.course.update({
@@ -681,15 +773,17 @@ export class CoursesService {
         data: {
           status,
           publishedAt:
-            status === 'PUBLISHED' && !existing.publishedAt ? new Date() : existing.publishedAt,
+            status === "PUBLISHED" && !existing.publishedAt
+              ? new Date()
+              : existing.publishedAt,
         },
       });
 
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'COURSE_STATUS_CHANGED',
-          entityType: 'Course',
+          action: "COURSE_STATUS_CHANGED",
+          entityType: "Course",
           entityId: courseId,
           beforeDataJson: JSON.stringify({ status: existing.status }),
           afterDataJson: JSON.stringify({ status }),
@@ -705,21 +799,35 @@ export class CoursesService {
     courseId: string,
     payload: {
       teacherId: string;
-      assignmentRole: 'PRIMARY' | 'CO_INSTRUCTOR' | 'TEACHING_ASSISTANT';
+      assignmentRole: "PRIMARY" | "CO_INSTRUCTOR" | "TEACHING_ASSISTANT";
       revenueSharePercent: number;
-    }
+    },
   ): Promise<AssignedTeacherDto> {
-    if (actor.role !== 'ADMIN') {
-      throw ApiError.forbidden('Only administrators can assign teachers to courses.');
+    if (actor.role !== "ADMIN") {
+      throw ApiError.forbidden(
+        "Only administrators can assign teachers to courses.",
+      );
     }
 
     const teacherUser = await prisma.user.findUnique({
       where: { id: payload.teacherId },
-      select: { id: true, fullName: true, email: true, role: true, status: true },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+        status: true,
+      },
     });
 
-    if (!teacherUser || teacherUser.role !== 'TEACHER' || teacherUser.status !== 'ACTIVE') {
-      throw ApiError.unprocessable('Target user must be an ACTIVE account with the TEACHER role.');
+    if (
+      !teacherUser ||
+      teacherUser.role !== "TEACHER" ||
+      teacherUser.status !== "ACTIVE"
+    ) {
+      throw ApiError.unprocessable(
+        "Target user must be an ACTIVE account with the TEACHER role.",
+      );
     }
 
     const assignment = await prisma.$transaction(async (tx) => {
@@ -732,23 +840,27 @@ export class CoursesService {
         },
         update: {
           assignmentRole: payload.assignmentRole,
-          revenueSharePercent: new Prisma.Decimal(payload.revenueSharePercent.toFixed(2)),
-          status: 'ACTIVE',
+          revenueSharePercent: new Prisma.Decimal(
+            payload.revenueSharePercent.toFixed(2),
+          ),
+          status: "ACTIVE",
         },
         create: {
           courseId,
           teacherId: payload.teacherId,
           assignmentRole: payload.assignmentRole,
-          revenueSharePercent: new Prisma.Decimal(payload.revenueSharePercent.toFixed(2)),
-          status: 'ACTIVE',
+          revenueSharePercent: new Prisma.Decimal(
+            payload.revenueSharePercent.toFixed(2),
+          ),
+          status: "ACTIVE",
         },
       });
 
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'COURSE_TEACHER_ASSIGNED',
-          entityType: 'CourseTeacherAssignment',
+          action: "COURSE_TEACHER_ASSIGNED",
+          entityType: "CourseTeacherAssignment",
           entityId: upserted.id,
           afterDataJson: JSON.stringify({
             courseId,
@@ -778,22 +890,28 @@ export class CoursesService {
     courseId: string,
     payload: {
       name: string;
-      planType: 'FULL' | 'INSTALLMENT';
+      planType: "FULL" | "INSTALLMENT";
       installmentCount: number;
       totalAmount: number;
       currency: string;
       gracePeriodDays: number;
-    }
+    },
   ): Promise<PaymentPlanTemplateDto> {
-    if (actor.role !== 'ADMIN') {
-      throw ApiError.forbidden('Only administrators can configure course payment plans.');
+    if (actor.role !== "ADMIN") {
+      throw ApiError.forbidden(
+        "Only administrators can configure course payment plans.",
+      );
     }
 
-    if (payload.planType === 'FULL' && payload.installmentCount !== 1) {
-      throw ApiError.unprocessable('FULL payment plans must have installmentCount = 1.');
+    if (payload.planType === "FULL" && payload.installmentCount !== 1) {
+      throw ApiError.unprocessable(
+        "FULL payment plans must have installmentCount = 1.",
+      );
     }
-    if (payload.planType === 'INSTALLMENT' && payload.installmentCount < 2) {
-      throw ApiError.unprocessable('INSTALLMENT plans must have at least 2 installments.');
+    if (payload.planType === "INSTALLMENT" && payload.installmentCount < 2) {
+      throw ApiError.unprocessable(
+        "INSTALLMENT plans must have at least 2 installments.",
+      );
     }
 
     const created = await prisma.$transaction(async (tx) => {
@@ -813,8 +931,8 @@ export class CoursesService {
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'PAYMENT_PLAN_TEMPLATE_CREATED',
-          entityType: 'PaymentPlanTemplate',
+          action: "PAYMENT_PLAN_TEMPLATE_CREATED",
+          entityType: "PaymentPlanTemplate",
           entityId: tpl.id,
           afterDataJson: JSON.stringify(payload),
         },
@@ -838,11 +956,13 @@ export class CoursesService {
   static async createSection(
     actor: AuthenticatedActor,
     courseId: string,
-    payload: { title: string; description?: string; sortOrder: number }
+    payload: { title: string; description?: string; sortOrder: number },
   ) {
     await assertCourseAccessScope(actor, courseId);
-    if (actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
-      throw ApiError.forbidden('Only Admins or assigned Teachers can manage course curriculum.');
+    if (actor.role !== "ADMIN" && actor.role !== "TEACHER") {
+      throw ApiError.forbidden(
+        "Only Admins or assigned Teachers can manage course curriculum.",
+      );
     }
 
     return prisma.courseSection.create({
@@ -865,11 +985,13 @@ export class CoursesService {
       durationSeconds: number;
       sortOrder: number;
       isPreview: boolean;
-    }
+    },
   ) {
     await assertCourseAccessScope(actor, courseId);
-    if (actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
-      throw ApiError.forbidden('Only Admins or assigned Teachers can create lessons.');
+    if (actor.role !== "ADMIN" && actor.role !== "TEACHER") {
+      throw ApiError.forbidden(
+        "Only Admins or assigned Teachers can create lessons.",
+      );
     }
 
     const section = await prisma.courseSection.findFirst({
@@ -877,7 +999,7 @@ export class CoursesService {
       select: { id: true },
     });
     if (!section) {
-      throw ApiError.notFound('Section not found in the specified course.');
+      throw ApiError.notFound("Section not found in the specified course.");
     }
 
     return prisma.courseLesson.create({
@@ -897,29 +1019,33 @@ export class CoursesService {
    */
   static async listCourseDoubts(
     actor: AuthenticatedActor,
-    courseId: string
+    courseId: string,
   ): Promise<CourseDoubtThreadDto[]> {
     await assertCourseAccessScope(actor, courseId);
 
     const [doubtLogs, replyLogs] = await Promise.all([
       prisma.auditLog.findMany({
         where: {
-          action: 'COURSE_DOUBT_CREATED',
-          entityType: 'CourseDoubt',
+          action: "COURSE_DOUBT_CREATED",
+          entityType: "CourseDoubt",
           reason: courseId,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
         take: 50,
-        include: { actor: { select: { id: true, fullName: true, role: true } } },
+        include: {
+          actor: { select: { id: true, fullName: true, role: true } },
+        },
       }),
       prisma.auditLog.findMany({
         where: {
-          action: 'COURSE_DOUBT_REPLIED',
-          entityType: 'CourseDoubtReply',
+          action: "COURSE_DOUBT_REPLIED",
+          entityType: "CourseDoubtReply",
           reason: courseId,
         },
-        orderBy: { createdAt: 'asc' },
-        include: { actor: { select: { id: true, fullName: true, role: true } } },
+        orderBy: { createdAt: "asc" },
+        include: {
+          actor: { select: { id: true, fullName: true, role: true } },
+        },
       }),
     ]);
 
@@ -936,22 +1062,22 @@ export class CoursesService {
         }
       }
       const doubtId = rLog.entityId;
-      const senderRole = (rLog.actor?.role || 'STUDENT') as
-        | 'ADMIN'
-        | 'STUDENT'
-        | 'TEACHER'
-        | 'SUPPORT';
-      if (senderRole === 'TEACHER' || senderRole === 'ADMIN') {
+      const senderRole = (rLog.actor?.role || "STUDENT") as
+        | "ADMIN"
+        | "STUDENT"
+        | "TEACHER"
+        | "SUPPORT";
+      if (senderRole === "TEACHER" || senderRole === "ADMIN") {
         resolvedDoubtIds.add(doubtId);
       }
       const list = repliesByDoubtId.get(doubtId) || [];
       list.push({
         id: rLog.id,
         doubtId,
-        senderId: rLog.actorUserId || '',
-        senderName: rLog.actor?.fullName || 'Faculty Member',
+        senderId: rLog.actorUserId || "",
+        senderName: rLog.actor?.fullName || "Faculty Member",
         senderRole,
-        message: String(parsed.message || ''),
+        message: String(parsed.message || ""),
         createdAt: rLog.createdAt.toISOString(),
       });
       repliesByDoubtId.set(doubtId, list);
@@ -971,11 +1097,11 @@ export class CoursesService {
         id: dLog.id,
         courseId,
         lessonTitle: parsed.lessonTitle ? String(parsed.lessonTitle) : null,
-        subject: String(parsed.subject || 'Academic Doubt'),
-        question: String(parsed.question || ''),
-        studentId: dLog.actorUserId || '',
-        studentName: dLog.actor?.fullName || 'Enrolled Student',
-        status: resolvedDoubtIds.has(dLog.id) ? 'RESOLVED' : 'OPEN',
+        subject: String(parsed.subject || "Academic Doubt"),
+        question: String(parsed.question || ""),
+        studentId: dLog.actorUserId || "",
+        studentName: dLog.actor?.fullName || "Enrolled Student",
+        status: resolvedDoubtIds.has(dLog.id) ? "RESOLVED" : "OPEN",
         createdAt: dLog.createdAt.toISOString(),
         replies,
       };
@@ -988,15 +1114,15 @@ export class CoursesService {
   static async createCourseDoubt(
     actor: AuthenticatedActor,
     courseId: string,
-    payload: { lessonTitle?: string; subject: string; question: string }
+    payload: { lessonTitle?: string; subject: string; question: string },
   ): Promise<CourseDoubtThreadDto> {
     await assertCourseAccessScope(actor, courseId);
 
     const created = await prisma.auditLog.create({
       data: {
         actorUserId: actor.id,
-        action: 'COURSE_DOUBT_CREATED',
-        entityType: 'CourseDoubt',
+        action: "COURSE_DOUBT_CREATED",
+        entityType: "CourseDoubt",
         entityId: courseId,
         reason: courseId,
         afterDataJson: JSON.stringify({
@@ -1016,7 +1142,7 @@ export class CoursesService {
       question: payload.question,
       studentId: actor.id,
       studentName: actor.fullName,
-      status: 'OPEN',
+      status: "OPEN",
       createdAt: created.createdAt.toISOString(),
       replies: [],
     };
@@ -1031,7 +1157,7 @@ export class CoursesService {
     actor: AuthenticatedActor,
     courseId: string,
     doubtId: string,
-    payload: { message: string }
+    payload: { message: string },
   ): Promise<CourseDoubtReplyDto> {
     await assertCourseAccessScope(actor, courseId);
 
@@ -1043,15 +1169,15 @@ export class CoursesService {
       }),
     ]);
 
-    if (!doubtLog || doubtLog.action !== 'COURSE_DOUBT_CREATED') {
-      throw ApiError.notFound('Course doubt thread not found.');
+    if (!doubtLog || doubtLog.action !== "COURSE_DOUBT_CREATED") {
+      throw ApiError.notFound("Course doubt thread not found.");
     }
 
     const replyLog = await prisma.auditLog.create({
       data: {
         actorUserId: actor.id,
-        action: 'COURSE_DOUBT_REPLIED',
-        entityType: 'CourseDoubtReply',
+        action: "COURSE_DOUBT_REPLIED",
+        entityType: "CourseDoubtReply",
         entityId: doubtId,
         reason: courseId,
         afterDataJson: JSON.stringify({
@@ -1063,14 +1189,16 @@ export class CoursesService {
     });
 
     if (
-      (actor.role === 'TEACHER' || actor.role === 'ADMIN') &&
+      (actor.role === "TEACHER" || actor.role === "ADMIN") &&
       doubtLog.actorUserId &&
       doubtLog.actorUserId !== actor.id
     ) {
-      let subject = 'your course doubt';
+      let subject = "your course doubt";
       if (doubtLog.afterDataJson) {
         try {
-          const parsed = JSON.parse(doubtLog.afterDataJson) as { subject?: string };
+          const parsed = JSON.parse(doubtLog.afterDataJson) as {
+            subject?: string;
+          };
           if (parsed.subject) subject = `"${parsed.subject}"`;
         } catch {
           // ignore
@@ -1078,9 +1206,9 @@ export class CoursesService {
       }
       await OmnichannelMessagingService.dispatchToUsers({
         actorId: actor.id,
-        eventType: 'COURSE_ANNOUNCEMENT',
+        eventType: "COURSE_ANNOUNCEMENT",
         courseCode: course?.code || null,
-        title: `Faculty Answered Your Doubt (${course?.code || 'Course'})`,
+        title: `Faculty Answered Your Doubt (${course?.code || "Course"})`,
         body: `${actor.fullName} replied to ${subject}: "${payload.message}"`,
         recipientUserIds: [doubtLog.actorUserId],
       });
@@ -1095,5 +1223,76 @@ export class CoursesService {
       message: payload.message,
       createdAt: replyLog.createdAt.toISOString(),
     };
+  }
+
+  static async updateCourseCover(
+    actor: AuthenticatedActor,
+    courseId: string,
+    payload: {
+      coverImageBase64: string;
+      coverImageFileName: string;
+      coverImageMimeType: string;
+    },
+  ): Promise<{ id: string; thumbnailUrl: string }> {
+    if (actor.role !== "ADMIN" && actor.role !== "TEACHER") {
+      throw ApiError.forbidden(
+        "Only Administrators or assigned Teachers can update course cover images.",
+      );
+    }
+    await assertCourseAccessScope(actor, courseId);
+
+    const thumbnailUrl = saveCoverImageToDisk(payload);
+    if (!thumbnailUrl) {
+      throw ApiError.badRequest("Valid cover image is required.");
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const course = await tx.course.update({
+        where: { id: courseId },
+        data: { thumbnailUrl },
+        select: { id: true, thumbnailUrl: true },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.id,
+          action: "COURSE_COVER_UPDATED",
+          entityType: "Course",
+          entityId: courseId,
+          afterDataJson: JSON.stringify({ thumbnailUrl }),
+        },
+      });
+
+      return course;
+    });
+
+    return {
+      id: updated.id,
+      thumbnailUrl: updated.thumbnailUrl || thumbnailUrl,
+    };
+  }
+
+  static readCourseCoverImage(rawFileName: string): {
+    buffer: Buffer;
+    mimeType: string;
+  } {
+    const safeName = path.basename(rawFileName).replace(/[^a-zA-Z0-9._-]/g, "");
+    if (!safeName) {
+      throw ApiError.notFound("Cover image not found.");
+    }
+    const buf = coverStorageAdapter.readUploadedFileBuffer(
+      `courses/covers/${safeName}`,
+    );
+    if (!buf) {
+      throw ApiError.notFound("Cover image not found on disk.");
+    }
+    const ext = path.extname(safeName).toLowerCase();
+    const mimeType =
+      ext === ".png"
+        ? "image/png"
+        : ext === ".webp"
+          ? "image/webp"
+          : "image/jpeg";
+    return { buffer: buf, mimeType };
   }
 }

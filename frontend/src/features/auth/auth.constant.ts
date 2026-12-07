@@ -41,7 +41,7 @@ export const ROLE_PORTAL_CONFIG: Record<RolePanelType, RolePortalMetadata> = {
     badgeLabel: "TEACHER'S COCKPIT",
     portalTitle: 'Faculty & Instructor Sign In',
     portalSubtitle:
-      'Launch assigned live classrooms, generate session attendance codes, evaluate submissions, and track revenue share.',
+      '',
     accentGradient: 'from-indigo-500 to-violet-500',
     demoEmail: 'prof.david@institute.edu',
   },

@@ -12,7 +12,7 @@ export default function HomePage() {
           All Phases Complete — Production Ready (v1.2)
         </span>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-          Gemini Argon — Online Learning Platform
+          Saampark Institute Private Limited — LMS
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
           Select one of the four dedicated role login portals, open its live Dark/Light mode dashboard experience, or verify an issued course certificate publicly.

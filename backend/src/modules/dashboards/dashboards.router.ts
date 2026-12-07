@@ -19,6 +19,12 @@ dashboardsRouter.get(
 );
 
 dashboardsRouter.get(
+  '/student/performance',
+  authorizeRoles('STUDENT'),
+  DashboardsController.getStudentPerformance
+);
+
+dashboardsRouter.get(
   '/teacher/summary',
   authorizeRoles('TEACHER'),
   DashboardsController.getTeacherDashboard

@@ -1,11 +1,6 @@
 import { RolePanelType } from '@/features/auth/types/auth.types';
 import { NavSection } from './types/dashboards.types';
 
-/**
- * Role-Scoped Sidebar Navigation:
- * - STUDENT uses a streamlined, distraction-free Udemy / Udacity learning navigation.
- * - ADMIN, TEACHER, and SUPPORT retain their operational workspaces.
- */
 export const PANEL_SIDEBAR_NAVIGATION: Record<RolePanelType, NavSection[]> = {
   ADMIN: [
     {
@@ -45,19 +40,26 @@ export const PANEL_SIDEBAR_NAVIGATION: Record<RolePanelType, NavSection[]> = {
       heading: 'MY LEARNING',
       items: [
         { label: 'Dashboard', key: 'dashboard', href: '/student/dashboard' },
+        { label: 'My Classes', key: 'my-classes', href: '/student/my-classes' },
         { label: 'My Courses & Classroom', key: 'my-courses', href: '/student/courses' },
         { label: 'Live Classes', key: 'live-classes', href: '/student/live-classes' },
+        { label: 'Class Schedule & Routine', key: 'calendar', href: '/student/calendar' },
         { label: 'Recorded Videos', key: 'recorded-classes', href: '/student/recorded-classes' },
+        { label: 'PDF Downloads', key: 'pdf-downloads', href: '/student/pdf-downloads' },
         { label: 'Study Materials', key: 'materials', href: '/student/materials' },
       ],
     },
     {
-      heading: 'PRACTICE & EXAMS',
+      heading: 'ACADEMICS & DOUBTS',
       items: [
+        { label: 'My Performance', key: 'performance', href: '/student/performance' },
+        { label: 'AI Doubt Solver', key: 'ai-doubts', href: '/student/ai-doubts' },
+        { label: 'Teacher Doubts', key: 'doubts', href: '/student/doubts' },
         { label: 'Assignments', key: 'assignments', href: '/student/assignments' },
         { label: 'Exams & Quizzes', key: 'examinations', href: '/student/examinations' },
         { label: 'Attendance Check-In', key: 'attendance', href: '/student/attendance' },
         { label: 'Certificates', key: 'certificates', href: '/student/certificates' },
+        { label: 'Notifications', key: 'notifications', href: '/student/notifications' },
       ],
     },
     {
@@ -78,10 +80,19 @@ export const PANEL_SIDEBAR_NAVIGATION: Record<RolePanelType, NavSection[]> = {
         { label: 'Dashboard', key: 'dashboard', href: '/teacher/dashboard' },
         { label: 'My Courses', key: 'my-courses', href: '/teacher/courses' },
         { label: 'My Students', key: 'my-students', href: '/teacher/students' },
-        { label: 'Live Class Management', key: 'live-classes', href: '/teacher/live-classes' },
+        { label: 'Live Classes', key: 'live-classes', href: '/teacher/live-classes' },
         { label: 'Class Schedule', key: 'class-schedule', href: '/teacher/class-schedule' },
+        { label: 'Lesson Planner', key: 'lesson-planner', href: '/teacher/lesson-planner' },
         { label: 'Recorded Classes', key: 'recorded-classes', href: '/teacher/recorded-classes' },
         { label: 'Materials Management', key: 'materials', href: '/teacher/materials' },
+      ],
+    },
+    {
+      heading: 'DOUBTS & BANK',
+      items: [
+        { label: 'Live Doubt Solving', key: 'doubts', href: '/teacher/doubts' },
+        { label: 'Question Bank', key: 'question-bank', href: '/teacher/question-bank' },
+        { label: 'Master Data', key: 'master-data', href: '/teacher/master-data' },
       ],
     },
     {

@@ -101,14 +101,14 @@ export function AdminDashboardView() {
       headerTitle="Admin Executive Telemetry & Multi-Chart Analytics"
     >
       {isLoading && (
-        <ApiLoadingSkeleton label="Fetching live platform metrics & multi-chart telemetry from MySQL via /api/v1/dashboards/admin/summary..." />
+        <ApiLoadingSkeleton label="Fetching live platform metrics & multi-chart telemetry..." />
       )}
       {isError && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
       {data && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Live database telemetry from MySQL (`users`, `courses`, `enrollments`, `payment_transactions`, `wallets`, `audit_logs`)
+              Live database telemetry (`users`, `courses`, `enrollments`, `payment_transactions`, `wallets`, `audit_logs`)
             </p>
             <div className="flex items-center gap-2">
               <Link
@@ -196,7 +196,7 @@ export function AdminDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Monthly Revenue Growth Trajectory"
-              subtitle="Verified CAPTURED payments over time (INR)"
+              subtitle=""
               chartTypeBadge="Line Chart"
             >
               <SvgLineChart
@@ -211,7 +211,7 @@ export function AdminDashboardView() {
 
             <ChartCardShell
               title="Platform User Acquisition Curve"
-              subtitle="Monthly account signups across all roles"
+              subtitle=""
               chartTypeBadge="Area Chart"
             >
               <SvgAreaChart
@@ -226,7 +226,7 @@ export function AdminDashboardView() {
 
             <ChartCardShell
               title="Cumulative Platform Cashflow Stack"
-              subtitle="Captured Revenue vs. Teacher Payouts vs. Redemptions"
+              subtitle=""
               chartTypeBadge="Stacked Area Chart"
             >
               <SvgStackedAreaChart
@@ -251,7 +251,7 @@ export function AdminDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Treasury & Payout Allocation"
-              subtitle="Net Retained vs. Teacher Share vs. Wallet Redemptions"
+              subtitle=""
               chartTypeBadge="Donut Chart"
             >
               <SvgDonutChart
@@ -267,7 +267,7 @@ export function AdminDashboardView() {
 
             <ChartCardShell
               title="Enrollment Status Distribution"
-              subtitle="Active, Completed, Pending Payment & Overdue"
+              subtitle=""
               chartTypeBadge="Pie Chart"
             >
               <SvgPieChart
@@ -281,7 +281,7 @@ export function AdminDashboardView() {
 
             <ChartCardShell
               title="Category & Course Revenue Hierarchy"
-              subtitle="Inner ring: Categories • Outer ring: Courses (INR)"
+              subtitle=""
               chartTypeBadge="Sunburst Diagram"
             >
               <SvgSunburstChart
@@ -298,7 +298,7 @@ export function AdminDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Monthly Revenue Columns"
-              subtitle="Vertical column comparison of monthly collections"
+              subtitle=""
               chartTypeBadge="Column Chart"
             >
               <SvgColumnChart
@@ -312,7 +312,7 @@ export function AdminDashboardView() {
 
             <ChartCardShell
               title="Platform User Directory by Role"
-              subtitle="Students, Teachers, Support Agents & Admins"
+              subtitle=""
               chartTypeBadge="Bar Chart"
             >
               <SvgHorizontalBarChart
@@ -326,7 +326,7 @@ export function AdminDashboardView() {
 
             <ChartCardShell
               title="Course Installment Collection Breakdown"
-              subtitle="Paid vs. Pending vs. Overdue Installments per Course"
+              subtitle=""
               chartTypeBadge="Stacked Bar Chart"
             >
               <SvgStackedBarChart
@@ -340,7 +340,7 @@ export function AdminDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="RBAC Audit Activity Heatmap"
-              subtitle="Role × Entity mutation intensity from audit_logs"
+              subtitle=""
               chartTypeBadge="Heatmap"
             >
               <SvgHeatmapGrid
@@ -351,7 +351,7 @@ export function AdminDashboardView() {
 
             <ChartCardShell
               title="5-Axis Platform Operational Radar"
-              subtitle="VPS Health, Attendance, Catalog, Support SLA & Enrollments"
+              subtitle=""
               chartTypeBadge="Radar Chart"
             >
               <SvgRadarChart
@@ -752,7 +752,7 @@ export function StudentDashboardView() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
               <ChartCardShell
                 title="Fees, Installments & Wallet Split"
-                subtitle="Paid Fees vs. Pending Installments vs. Wallet Balance (INR)"
+                subtitle=""
                 chartTypeBadge="Donut Chart"
               >
                 <SvgDonutChart
@@ -769,7 +769,7 @@ export function StudentDashboardView() {
 
               <ChartCardShell
                 title="Session Attendance Breakdown"
-                subtitle="Present, Late, Excused & Absent session records"
+                subtitle=""
                 chartTypeBadge="Pie Chart"
               >
                 <SvgPieChart
@@ -783,7 +783,7 @@ export function StudentDashboardView() {
 
               <ChartCardShell
                 title="Student Learning & Fee Sunburst"
-                subtitle="Concentric breakdown of Fees, Wallet & Course Mastery"
+                subtitle=""
                 chartTypeBadge="Sunburst Diagram"
               >
                 <SvgSunburstChart
@@ -800,7 +800,7 @@ export function StudentDashboardView() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
               <ChartCardShell
                 title="Course Progress & Completion %"
-                subtitle="Your module completion across enrolled courses"
+                subtitle=""
                 chartTypeBadge="Column Chart"
               >
                 <SvgColumnChart
@@ -815,7 +815,7 @@ export function StudentDashboardView() {
 
               <ChartCardShell
                 title="Assignment & Exam Score Comparison"
-                subtitle="Graded submissions & published exam percentages"
+                subtitle=""
                 chartTypeBadge="Bar Chart"
               >
                 <SvgHorizontalBarChart
@@ -831,7 +831,7 @@ export function StudentDashboardView() {
 
               <ChartCardShell
                 title="Course Fee Installment Schedule"
-                subtitle="Paid vs. Upcoming vs. Overdue Installments per Course"
+                subtitle=""
                 chartTypeBadge="Stacked Bar Chart"
               >
                 <SvgStackedBarChart
@@ -845,7 +845,7 @@ export function StudentDashboardView() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
               <ChartCardShell
                 title="Assessment Score Trajectory"
-                subtitle="Your scores (%) vs. minimum pass threshold (dashed)"
+                subtitle=""
                 chartTypeBadge="Line Chart"
               >
                 <SvgLineChart
@@ -864,7 +864,7 @@ export function StudentDashboardView() {
 
               <ChartCardShell
                 title="Live Classroom Participation Minutes"
-                subtitle="Verified 100ms live session duration across courses"
+                subtitle=""
                 chartTypeBadge="Area Chart"
               >
                 <SvgAreaChart
@@ -882,7 +882,7 @@ export function StudentDashboardView() {
 
               <ChartCardShell
                 title="Append-Only Wallet Ledger Flow"
-                subtitle="Referral Credits vs. Course Debits vs. UPI Reservations"
+                subtitle=""
                 chartTypeBadge="Stacked Area Chart"
               >
                 <SvgStackedAreaChart
@@ -907,7 +907,7 @@ export function StudentDashboardView() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <ChartCardShell
                 title="Weekly Course Attendance Heatmap"
-                subtitle="Course × Day-of-Week verified attendance intensity"
+                subtitle=""
                 chartTypeBadge="Heatmap"
               >
                 <SvgHeatmapGrid
@@ -918,7 +918,7 @@ export function StudentDashboardView() {
 
               <ChartCardShell
                 title="5-Axis Student Mastery Profile"
-                subtitle="Progress, Attendance, Assessments, Fee Completion & Live Participation"
+                subtitle=""
                 chartTypeBadge="Radar Chart"
               >
                 <SvgRadarChart
@@ -958,7 +958,7 @@ export function TeacherDashboardView() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Scoped strictly to courses assigned to you in `course_teacher_assignments`
+
             </p>
             <Link
               href="/teacher/courses"
@@ -994,7 +994,7 @@ export function TeacherDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Assignment Evaluation Queue Split"
-              subtitle="Graded vs. Submitted vs. Late vs. Resubmit Requested"
+              subtitle=""
               chartTypeBadge="Donut Chart"
             >
               <SvgDonutChart
@@ -1010,7 +1010,7 @@ export function TeacherDashboardView() {
 
             <ChartCardShell
               title="Student Performance Band Split"
-              subtitle="Excellent (>=80%), On Track (60-79%) & Critical (<60%)"
+              subtitle=""
               chartTypeBadge="Pie Chart"
             >
               <SvgPieChart
@@ -1024,7 +1024,7 @@ export function TeacherDashboardView() {
 
             <ChartCardShell
               title="Assigned Course & Revenue-Share Sunburst"
-              subtitle="Inner ring: Assigned Courses • Outer ring: Cohort & Share"
+              subtitle=""
               chartTypeBadge="Sunburst Diagram"
             >
               <SvgSunburstChart
@@ -1041,7 +1041,7 @@ export function TeacherDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Semester Cohort Score Trend"
-              subtitle="Monthly average examination score (%) for assigned courses"
+              subtitle=""
               chartTypeBadge="Line Chart"
             >
               <SvgLineChart
@@ -1057,7 +1057,7 @@ export function TeacherDashboardView() {
 
             <ChartCardShell
               title="Student Score Distribution Curve"
-              subtitle="Evaluated student score percentages across cohort"
+              subtitle=""
               chartTypeBadge="Area Chart"
             >
               <SvgAreaChart
@@ -1073,7 +1073,7 @@ export function TeacherDashboardView() {
 
             <ChartCardShell
               title="Assignment Submissions Stacked Flow"
-              subtitle="Graded vs. Pending vs. Late submissions per assignment"
+              subtitle=""
               chartTypeBadge="Stacked Area Chart"
             >
               <SvgStackedAreaChart
@@ -1098,7 +1098,7 @@ export function TeacherDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Student Exam Score Columns"
-              subtitle="Individual student score percentages in your cohort"
+              subtitle=""
               chartTypeBadge="Column Chart"
             >
               <SvgColumnChart
@@ -1113,7 +1113,7 @@ export function TeacherDashboardView() {
 
             <ChartCardShell
               title="Assigned Course Revenue-Share %"
-              subtitle="Your configured instructor revenue-share percentage"
+              subtitle=""
               chartTypeBadge="Bar Chart"
             >
               <SvgHorizontalBarChart
@@ -1128,7 +1128,7 @@ export function TeacherDashboardView() {
 
             <ChartCardShell
               title="Course Session Attendance Stack"
-              subtitle="Present, Late, Excused & Absent counts per course"
+              subtitle=""
               chartTypeBadge="Stacked Bar Chart"
             >
               <SvgStackedBarChart rows={charts?.courseAttendanceStacked || []} />
@@ -1139,7 +1139,7 @@ export function TeacherDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <ChartCardShell
               title="Assigned Course Engagement Matrix"
-              subtitle="Course × Enrolled Students, Assignments & Attendance Sessions"
+              subtitle=""
               chartTypeBadge="Heatmap"
             >
               <SvgHeatmapGrid
@@ -1150,7 +1150,7 @@ export function TeacherDashboardView() {
 
             <ChartCardShell
               title="Instructor Cockpit Telemetry Radar"
-              subtitle="Cohort Avg, Today Attendance, Grading Completion & Readiness"
+              subtitle=""
               chartTypeBadge="Radar Chart"
             >
               <SvgRadarChart
@@ -1214,7 +1214,7 @@ export function SupportDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Ticket Queue Status Split"
-              subtitle="Incoming vs. In Triage vs. Escalated vs. Resolved"
+              subtitle=""
               chartTypeBadge="Donut Chart"
             >
               <SvgDonutChart
@@ -1230,7 +1230,7 @@ export function SupportDashboardView() {
 
             <ChartCardShell
               title="Ticket Priority Distribution"
-              subtitle="Urgent Red (2h), High (4h), Medium (12h) & Low (24h)"
+              subtitle=""
               chartTypeBadge="Pie Chart"
             >
               <SvgPieChart
@@ -1244,7 +1244,7 @@ export function SupportDashboardView() {
 
             <ChartCardShell
               title="Support Triage Hierarchy Sunburst"
-              subtitle="Inner ring: Active vs. Resolved • Outer ring: Queue stages"
+              subtitle=""
               chartTypeBadge="Sunburst Diagram"
             >
               <SvgSunburstChart
@@ -1261,7 +1261,7 @@ export function SupportDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Ticket Volume by Category"
-              subtitle="Student, Teacher, Payment, Enrollment, Course & Live Class"
+              subtitle=""
               chartTypeBadge="Column Chart"
             >
               <SvgColumnChart data={charts?.categoryVolumeColumn || []} />
@@ -1269,7 +1269,7 @@ export function SupportDashboardView() {
 
             <ChartCardShell
               title="Support Agent Open Workload"
-              subtitle="Currently assigned open tickets per active agent"
+              subtitle=""
               chartTypeBadge="Bar Chart"
             >
               <SvgHorizontalBarChart data={charts?.agentWorkloadBar || []} />
@@ -1277,7 +1277,7 @@ export function SupportDashboardView() {
 
             <ChartCardShell
               title="Category × Queue Status Stack"
-              subtitle="Incoming, In Triage, Escalated & Resolved per category"
+              subtitle=""
               chartTypeBadge="Stacked Bar Chart"
             >
               <SvgStackedBarChart rows={charts?.categoryStatusStackedBar || []} />
@@ -1288,7 +1288,7 @@ export function SupportDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <ChartCardShell
               title="Category Ticket Load Curve"
-              subtitle="Ticket distribution across operational categories"
+              subtitle=""
               chartTypeBadge="Line Chart"
             >
               <SvgLineChart
@@ -1304,7 +1304,7 @@ export function SupportDashboardView() {
 
             <ChartCardShell
               title="Priority Urgency Area Profile"
-              subtitle="Volume concentration across SLA priority tiers"
+              subtitle=""
               chartTypeBadge="Area Chart"
             >
               <SvgAreaChart
@@ -1321,7 +1321,7 @@ export function SupportDashboardView() {
 
             <ChartCardShell
               title="Public Replies vs. Internal Notes Stack"
-              subtitle="Support communication activity stream"
+              subtitle=""
               chartTypeBadge="Stacked Area Chart"
             >
               <SvgStackedAreaChart
@@ -1346,7 +1346,7 @@ export function SupportDashboardView() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <ChartCardShell
               title="Priority × Category SLA Risk Heatmap"
-              subtitle="Cross-tabulation of ticket priority against issue category"
+              subtitle=""
               chartTypeBadge="Heatmap"
             >
               <SvgHeatmapGrid
@@ -1357,7 +1357,7 @@ export function SupportDashboardView() {
 
             <ChartCardShell
               title="Support Operations SLA Radar"
-              subtitle="SLA Compliance, Assignment Coverage, Agent Availability & Velocity"
+              subtitle=""
               chartTypeBadge="Radar Chart"
             >
               <SvgRadarChart

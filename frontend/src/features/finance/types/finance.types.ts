@@ -145,6 +145,8 @@ export interface TeacherPayoutItem {
   teacherName: string;
   teacherEmail: string;
   courseId: string | null;
+  courseCode?: string | null;
+  courseTitle?: string | null;
   periodStart: string;
   periodEnd: string;
   grossCourseCollections: string;
@@ -162,4 +164,44 @@ export interface TeacherPayoutItem {
   paymentReference: string | null;
   notes: string | null;
   createdAt: string;
+}
+
+export interface TeacherEarningsSummary {
+  tdsPercent: number;
+  kpis: {
+    totalGrossEarnedInr: string;
+    totalNetEarnedInr: string;
+    settledPaidInr: string;
+    approvedPendingInr: string;
+    unsettledAccruedInr: string;
+  };
+  courseEarnings: Array<{
+    teacherId: string;
+    teacherName: string;
+    teacherEmail: string;
+    courseId: string;
+    courseCode: string;
+    courseTitle: string;
+    assignmentRole: string;
+    revenueSharePercent: string;
+    activeStudentsCount: number;
+    completedLiveClassesCount: number;
+    capturedCollectionsInr: string;
+    grossShareInr: string;
+    tdsAmountInr: string;
+    netShareInr: string;
+    settledPaidInr: string;
+    approvedPendingInr: string;
+    unsettledNetInr: string;
+  }>;
+  recentCollections: Array<{
+    id: string;
+    date: string;
+    courseCode: string;
+    courseTitle: string;
+    planType: string;
+    collectedAmountInr: string;
+    revenueSharePercent: string;
+    netTeacherShareInr: string;
+  }>;
 }

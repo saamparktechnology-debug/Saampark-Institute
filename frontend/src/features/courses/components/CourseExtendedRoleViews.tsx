@@ -307,7 +307,7 @@ export function AdminEnrollmentsManagementView() {
         <div className="rounded-2xl border border-emerald-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div>
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-emerald-400" /> Direct Student Admission & Scholarship Onboarding (`POST /api/v1/enrollments/admin-assign`)
+              <UserPlus className="w-4 h-4 text-emerald-400" /> Direct Student Admission & Scholarship Onboarding
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Directly enroll a student into a course (Offline Cash/NEFT 1st Installment Verified, 100% Scholarship Waiver, or Pending Payment) and automatically dispatch their Email + WhatsApp Onboarding Welcome alert.
@@ -411,7 +411,7 @@ export function AdminEnrollmentsManagementView() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <GraduationCap className="w-4 h-4 text-cyan-400" /> Platform Enrollments, Installments & Onboarding Status (`GET /api/v1/enrollments`)
+              <GraduationCap className="w-4 h-4 text-cyan-400" /> Platform Enrollments, Installments & Onboarding Status
             </h2>
 
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -1063,7 +1063,7 @@ export function TeacherCohortStudentsView() {
         {/* Batch Course Announcement Broadcast (Email + WhatsApp + In-App) */}
         <div className="rounded-2xl border border-indigo-500/40 bg-white dark:bg-[#111827] p-6 space-y-3">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <Send className="w-4 h-4 text-indigo-400" /> Broadcast Batch Announcement via WhatsApp + Email + In-App (`POST /api/v1/courses/:courseId/announcements`)
+            <Send className="w-4 h-4 text-indigo-400" /> Broadcast Batch Announcement via WhatsApp + Email + In-App
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <select
@@ -1122,7 +1122,7 @@ export function TeacherCohortStudentsView() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Users className="w-4 h-4 text-cyan-400" /> Enrolled Students Across Assigned Courses (`GET /api/v1/courses/teacher/students`)
+              <Users className="w-4 h-4 text-cyan-400" /> Enrolled Students Across Assigned Courses
             </h2>
             <select
               value={courseFilter}
@@ -1303,7 +1303,7 @@ export function TeacherMaterialsBroadcastView() {
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Upload className="w-4 h-4 text-indigo-400" /> Upload Course Material File & Notify Batch (`POST /api/v1/materials/courses/:courseId`)
+              <Upload className="w-4 h-4 text-indigo-400" /> Upload Course Material File & Notify Batch
             </h2>
 
             <select

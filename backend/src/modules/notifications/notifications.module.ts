@@ -1,12 +1,22 @@
 import { z } from 'zod';
 import { Request, Response, Router } from 'express';
-import { NotificationChannel, RoleType } from '@prisma/client';
+import {
+  AnnouncementScope,
+  NotificationChannel,
+  NotificationPriority,
+  Prisma,
+  RoleType,
+} from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { AuthenticatedActor } from '../../types/express';
 import { ApiError } from '../../utils/ApiError';
 import { apiResponse } from '../../utils/apiResponse';
 import { catchAsync } from '../../utils/catchAsync';
-import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware';
+import {
+  assertCourseAccessScope,
+  authenticate,
+  authorizeRoles,
+} from '../../middlewares/auth.middleware';
 import { validateRequest } from '../../middlewares/validate.middleware';
 import {
   OmnichannelEventType,
@@ -22,6 +32,9 @@ export const createNotificationValidation = {
     recipientUserId: z.string().uuid().optional(),
     targetRole: z.enum(['ADMIN', 'STUDENT', 'TEACHER', 'SUPPORT']).optional(),
     type: z.string().trim().min(2).max(64).default('SYSTEM_ALERT'),
+    category: z.string().trim().min(2).max(48).optional().default('ACADEMIC'),
+    priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']).optional().default('NORMAL'),
+    actionUrl: z.string().trim().max(255).optional().nullable(),
     title: z.string().trim().min(3).max(200),
     body: z.string().trim().min(5).max(2000),
     channel: z.enum(['IN_APP', 'EMAIL', 'SMS', 'WHATSAPP']).default('IN_APP'),
@@ -31,6 +44,25 @@ export const createNotificationValidation = {
 export const notificationIdParamValidation = {
   params: z.object({
     notificationId: z.string().uuid('Valid notificationId UUID is required'),
+  }),
+};
+
+export const createAnnouncementValidation = {
+  body: z.object({
+    title: z.string().trim().min(3).max(200),
+    body: z.string().trim().min(5).max(4000),
+    scope: z.enum(['GENERAL', 'COURSE', 'BATCH', 'SUBJECT']).default('GENERAL'),
+    courseId: z.string().uuid().optional().nullable(),
+    subjectId: z.string().uuid().optional().nullable(),
+    batchLabel: z.string().trim().max(80).optional().nullable(),
+    priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']).optional().default('NORMAL'),
+    publishAt: z.string().datetime({ offset: true }).or(z.string().min(10)).optional(),
+  }),
+};
+
+export const announcementIdParamValidation = {
+  params: z.object({
+    announcementId: z.string().uuid('Valid announcementId UUID is required'),
   }),
 };
 
@@ -114,26 +146,82 @@ export const nudgeStudentValidation = {
   }),
 };
 
+function inferCategory(type: string, storedCategory?: string | null): string {
+  if (storedCategory && storedCategory !== 'ACADEMIC') return storedCategory;
+  const upper = type.toUpperCase();
+  if (upper.includes('LIVE_CLASS')) return 'LIVE_CLASSES';
+  if (upper.includes('ASSIGNMENT')) return 'ASSIGNMENTS';
+  if (upper.includes('EXAM') || upper.includes('QUIZ') || upper.includes('RESULT')) return 'EXAMS';
+  if (upper.includes('MATERIAL') || upper.includes('PDF') || upper.includes('RECORDING'))
+    return 'MATERIALS';
+  if (upper.includes('DOUBT')) return 'DOUBTS';
+  if (upper.includes('ANNOUNCEMENT')) return 'ANNOUNCEMENTS';
+  if (upper.includes('INSTALLMENT') || upper.includes('PAYMENT') || upper.includes('FEE'))
+    return 'PAYMENTS';
+  if (upper.includes('ATTENDANCE')) return 'ATTENDANCE';
+  return storedCategory || 'GENERAL';
+}
+
 // ----------------------------------------------------------------------------
 // SERVICE (C-010, C-013)
 // ----------------------------------------------------------------------------
 
 export class NotificationsService {
-  /**
-   * Lists notifications strictly scoped to the authenticated recipient (`recipientUserId = actor.id`).
-   */
-  static async listMyNotifications(actor: AuthenticatedActor) {
+  static async listMyNotifications(
+    actor: AuthenticatedActor,
+    rawQuery: Record<string, unknown> = {}
+  ) {
+    const where: Prisma.NotificationWhereInput = {
+      recipientUserId: actor.id,
+      dismissedAt: null,
+    };
+
+    if (rawQuery.unreadOnly === 'true' || rawQuery.unreadOnly === true) {
+      where.readAt = null;
+    }
+
+    if (typeof rawQuery.search === 'string' && rawQuery.search.trim()) {
+      const q = rawQuery.search.trim();
+      where.OR = [{ title: { contains: q } }, { body: { contains: q } }];
+    }
+
     const [items, unreadCount, omnichannelSettings] = await Promise.all([
       prisma.notification.findMany({
-        where: { recipientUserId: actor.id },
+        where,
         orderBy: { sentAt: 'desc' },
-        take: 60,
+        take: 100,
       }),
       prisma.notification.count({
-        where: { recipientUserId: actor.id, readAt: null },
+        where: { recipientUserId: actor.id, readAt: null, dismissedAt: null },
       }),
       OmnichannelMessagingService.getSettings(),
     ]);
+
+    const categoryFilter =
+      typeof rawQuery.category === 'string' && rawQuery.category.trim()
+        ? rawQuery.category.trim().toUpperCase()
+        : null;
+
+    const mapped = items
+      .map((n) => {
+        const isWhatsapp = n.type.startsWith('WHATSAPP_') || n.title.startsWith('[WhatsApp]');
+        const resolvedCategory = inferCategory(n.type, n.category);
+        return {
+          id: n.id,
+          recipientUserId: n.recipientUserId,
+          type: n.type,
+          category: resolvedCategory,
+          priority: n.priority,
+          actionUrl: n.actionUrl,
+          title: n.title,
+          body: n.body,
+          channel: n.channel,
+          deliveryChannel: isWhatsapp ? 'WHATSAPP' : n.channel,
+          readAt: n.readAt ? n.readAt.toISOString() : null,
+          sentAt: n.sentAt.toISOString(),
+        };
+      })
+      .filter((item) => !categoryFilter || categoryFilter === 'ALL' || item.category === categoryFilter);
 
     return {
       unreadCount,
@@ -143,33 +231,19 @@ export class NotificationsService {
         inAppEnabled: omnichannelSettings.inAppEnabled,
         smsDltEnabled: omnichannelSettings.smsDltEnabled,
       },
-      items: items.map((n) => {
-        const isWhatsapp = n.type.startsWith('WHATSAPP_') || n.title.startsWith('[WhatsApp]');
-        return {
-          id: n.id,
-          recipientUserId: n.recipientUserId,
-          type: n.type,
-          title: n.title,
-          body: n.body,
-          channel: n.channel,
-          deliveryChannel: isWhatsapp ? 'WHATSAPP' : n.channel,
-          readAt: n.readAt ? n.readAt.toISOString() : null,
-          sentAt: n.sentAt.toISOString(),
-        };
-      }),
+      items: mapped,
     };
   }
 
-  /**
-   * Dispatches a targeted user notification or a role-wide broadcast notification.
-   * Supports `WHATSAPP`, `EMAIL`, `IN_APP`, and `SMS`.
-   */
   static async dispatchNotification(
     actor: AuthenticatedActor,
     payload: {
       recipientUserId?: string;
       targetRole?: RoleType;
       type: string;
+      category?: string;
+      priority?: NotificationPriority;
+      actionUrl?: string | null;
       title: string;
       body: string;
       channel: 'IN_APP' | 'EMAIL' | 'SMS' | 'WHATSAPP';
@@ -210,6 +284,9 @@ export class NotificationsService {
         data: recipientIds.map((uid) => ({
           recipientUserId: uid,
           type: resolvedType,
+          category: payload.category || inferCategory(payload.type),
+          priority: payload.priority || 'NORMAL',
+          actionUrl: payload.actionUrl || null,
           title: resolvedTitle,
           body: payload.body,
           channel: dbChannel,
@@ -239,9 +316,6 @@ export class NotificationsService {
     };
   }
 
-  /**
-   * Marks a single notification owned by `actor.id` as read.
-   */
   static async markAsRead(actor: AuthenticatedActor, notificationId: string) {
     const existing = await prisma.notification.findUnique({
       where: { id: notificationId },
@@ -262,20 +336,242 @@ export class NotificationsService {
     };
   }
 
-  /**
-   * Marks all unread notifications for `actor.id` as read.
-   */
   static async markAllAsRead(actor: AuthenticatedActor) {
     const result = await prisma.notification.updateMany({
-      where: { recipientUserId: actor.id, readAt: null },
+      where: { recipientUserId: actor.id, readAt: null, dismissedAt: null },
       data: { readAt: new Date() },
     });
     return { updatedCount: result.count };
   }
 
-  /**
-   * Sends a test or manual omnichannel notification respecting the Admin WhatsApp, Email & DLT SMS toggles.
-   */
+  static async dismissNotification(actor: AuthenticatedActor, notificationId: string) {
+    const existing = await prisma.notification.findUnique({
+      where: { id: notificationId },
+    });
+    if (!existing || existing.recipientUserId !== actor.id) {
+      throw ApiError.notFound('Notification not found for your account.');
+    }
+
+    const updated = await prisma.notification.update({
+      where: { id: notificationId },
+      data: {
+        dismissedAt: new Date(),
+        readAt: existing.readAt || new Date(),
+      },
+    });
+    return { id: updated.id, dismissedAt: updated.dismissedAt?.toISOString() || null };
+  }
+
+  // --------------------------------------------------------------------------
+  // ANNOUNCEMENTS (Institute / Course / Batch / Subject)
+  // --------------------------------------------------------------------------
+
+  static async listAnnouncements(
+    actor: AuthenticatedActor,
+    rawQuery: Record<string, unknown> = {}
+  ) {
+    const where: Prisma.AnnouncementWhereInput = {};
+
+    if (typeof rawQuery.scope === 'string' && rawQuery.scope.trim()) {
+      where.scope = rawQuery.scope.trim() as AnnouncementScope;
+    }
+    if (typeof rawQuery.courseId === 'string' && rawQuery.courseId.trim()) {
+      where.courseId = rawQuery.courseId.trim();
+    }
+
+    if (actor.role === 'STUDENT') {
+      const enrollments = await prisma.enrollment.findMany({
+        where: { studentId: actor.id, status: { in: ['ACTIVE', 'COMPLETED'] } },
+        select: { courseId: true },
+      });
+      const enrolledCourseIds = enrollments.map((e) => e.courseId);
+      where.AND = [
+        {
+          OR: [
+            { scope: 'GENERAL' },
+            { courseId: null },
+            { courseId: { in: enrolledCourseIds } },
+          ],
+        },
+        { publishAt: { lte: new Date() } },
+      ];
+    } else if (actor.role === 'TEACHER') {
+      const assignments = await prisma.courseTeacherAssignment.findMany({
+        where: { teacherId: actor.id, status: 'ACTIVE' },
+        select: { courseId: true },
+      });
+      const assignedCourseIds = assignments.map((a) => a.courseId);
+      where.OR = [
+        { scope: 'GENERAL' },
+        { createdById: actor.id },
+        { courseId: { in: assignedCourseIds } },
+      ];
+    }
+
+    const rows = await prisma.announcement.findMany({
+      where,
+      include: {
+        course: { select: { id: true, code: true, title: true } },
+        subject: { select: { id: true, name: true } },
+        createdBy: { select: { id: true, fullName: true, role: true } },
+      },
+      orderBy: [{ publishAt: 'desc' }, { createdAt: 'desc' }],
+      take: 80,
+    });
+
+    return rows.map((a) => ({
+      id: a.id,
+      title: a.title,
+      body: a.body,
+      scope: a.scope,
+      courseId: a.courseId,
+      courseCode: a.course?.code || null,
+      courseTitle: a.course?.title || null,
+      subjectId: a.subjectId,
+      subjectName: a.subject?.name || null,
+      batchLabel: a.batchLabel,
+      priority: a.priority,
+      publishAt: a.publishAt.toISOString(),
+      createdById: a.createdById,
+      createdByName: a.createdBy.fullName,
+      createdByRole: a.createdBy.role,
+      createdAt: a.createdAt.toISOString(),
+    }));
+  }
+
+  static async createAnnouncement(
+    actor: AuthenticatedActor,
+    payload: {
+      title: string;
+      body: string;
+      scope: AnnouncementScope;
+      courseId?: string | null;
+      subjectId?: string | null;
+      batchLabel?: string | null;
+      priority?: NotificationPriority;
+      publishAt?: string;
+    }
+  ) {
+    if (actor.role === 'STUDENT') {
+      throw ApiError.forbidden('Students cannot publish announcements.');
+    }
+
+    if (payload.courseId) {
+      await assertCourseAccessScope(actor, payload.courseId);
+    } else if (actor.role === 'TEACHER' && payload.scope === 'GENERAL') {
+      throw ApiError.forbidden('Only Administrators can publish institute-wide GENERAL announcements.');
+    }
+
+    const publishDate = payload.publishAt ? new Date(payload.publishAt) : new Date();
+    if (Number.isNaN(publishDate.getTime())) {
+      throw ApiError.badRequest('Invalid publishAt timestamp.');
+    }
+
+    const created = await prisma.$transaction(async (tx) => {
+      const ann = await tx.announcement.create({
+        data: {
+          title: payload.title,
+          body: payload.body,
+          scope: payload.scope,
+          courseId: payload.courseId || null,
+          subjectId: payload.subjectId || null,
+          batchLabel: payload.batchLabel || null,
+          priority: payload.priority || 'NORMAL',
+          publishAt: publishDate,
+          createdById: actor.id,
+        },
+        include: {
+          course: { select: { id: true, code: true, title: true } },
+          subject: { select: { id: true, name: true } },
+          createdBy: { select: { id: true, fullName: true, role: true } },
+        },
+      });
+
+      // Fan-out in-app notifications to target recipients
+      let recipientIds: string[] = [];
+      if (payload.courseId) {
+        const enrolled = await tx.enrollment.findMany({
+          where: { courseId: payload.courseId, status: { in: ['ACTIVE', 'COMPLETED'] } },
+          select: { studentId: true },
+        });
+        recipientIds = enrolled.map((e) => e.studentId);
+      } else {
+        const activeUsers = await tx.user.findMany({
+          where: { status: 'ACTIVE', role: { in: ['STUDENT', 'TEACHER'] } },
+          select: { id: true },
+          take: 500,
+        });
+        recipientIds = activeUsers.map((u) => u.id);
+      }
+
+      if (recipientIds.length > 0) {
+        await tx.notification.createMany({
+          data: recipientIds.map((uid) => ({
+            recipientUserId: uid,
+            type: 'COURSE_ANNOUNCEMENT',
+            category: 'ANNOUNCEMENTS',
+            priority: payload.priority || 'NORMAL',
+            actionUrl: '/student/notifications',
+            title: payload.title,
+            body: payload.body,
+            channel: 'IN_APP',
+          })),
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.id,
+          action: 'ANNOUNCEMENT_PUBLISHED',
+          entityType: 'Announcement',
+          entityId: ann.id,
+          afterDataJson: JSON.stringify({
+            scope: ann.scope,
+            courseId: ann.courseId,
+            priority: ann.priority,
+            notifiedCount: recipientIds.length,
+          }),
+        },
+      });
+
+      return ann;
+    });
+
+    return {
+      id: created.id,
+      title: created.title,
+      body: created.body,
+      scope: created.scope,
+      courseId: created.courseId,
+      courseCode: created.course?.code || null,
+      courseTitle: created.course?.title || null,
+      subjectId: created.subjectId,
+      subjectName: created.subject?.name || null,
+      batchLabel: created.batchLabel,
+      priority: created.priority,
+      publishAt: created.publishAt.toISOString(),
+      createdById: created.createdById,
+      createdByName: created.createdBy.fullName,
+      createdByRole: created.createdBy.role,
+      createdAt: created.createdAt.toISOString(),
+    };
+  }
+
+  static async deleteAnnouncement(actor: AuthenticatedActor, announcementId: string) {
+    const existing = await prisma.announcement.findUnique({
+      where: { id: announcementId },
+    });
+    if (!existing) {
+      throw ApiError.notFound('Announcement not found.');
+    }
+    if (actor.role !== 'ADMIN' && existing.createdById !== actor.id) {
+      throw ApiError.forbidden('You can only delete announcements you created.');
+    }
+
+    await prisma.announcement.delete({ where: { id: announcementId } });
+    return { id: announcementId, deleted: true };
+  }
+
   static async sendTestOmnichannelAlert(
     actor: AuthenticatedActor,
     payload: {
@@ -315,9 +611,6 @@ export class NotificationsService {
     });
   }
 
-  /**
-   * Sends a direct 1-click omnichannel nudge (WhatsApp + Email + DLT SMS + In-App) to a specific student.
-   */
   static async nudgeStudentOmnichannel(
     actor: AuthenticatedActor,
     payload: {
@@ -350,7 +643,10 @@ export class NotificationsService {
 export class NotificationsController {
   static listMyNotifications = catchAsync(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
-    const data = await NotificationsService.listMyNotifications(req.user);
+    const data = await NotificationsService.listMyNotifications(
+      req.user,
+      req.query as Record<string, unknown>
+    );
     return apiResponse(res, 200, 'Notifications retrieved successfully', data);
   });
 
@@ -373,6 +669,39 @@ export class NotificationsController {
     if (!req.user) throw ApiError.unauthorized();
     const result = await NotificationsService.markAllAsRead(req.user);
     return apiResponse(res, 200, 'All notifications marked as read', result);
+  });
+
+  static dismissNotification = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const result = await NotificationsService.dismissNotification(
+      req.user,
+      String(req.params.notificationId)
+    );
+    return apiResponse(res, 200, 'Notification dismissed', result);
+  });
+
+  static listAnnouncements = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const list = await NotificationsService.listAnnouncements(
+      req.user,
+      req.query as Record<string, unknown>
+    );
+    return apiResponse(res, 200, 'Announcements retrieved successfully', list);
+  });
+
+  static createAnnouncement = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const created = await NotificationsService.createAnnouncement(req.user, req.body);
+    return apiResponse(res, 201, 'Announcement published and cohort notified', created);
+  });
+
+  static deleteAnnouncement = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const result = await NotificationsService.deleteAnnouncement(
+      req.user,
+      String(req.params.announcementId)
+    );
+    return apiResponse(res, 200, 'Announcement deleted', result);
   });
 
   static getOmnichannelSettings = catchAsync(async (_req: Request, res: Response) => {
@@ -425,10 +754,20 @@ notificationsRouter.post(
   NotificationsController.createNotification
 );
 notificationsRouter.patch('/read-all', NotificationsController.markAllAsRead);
-notificationsRouter.patch(
-  '/:notificationId/read',
-  validateRequest(notificationIdParamValidation),
-  NotificationsController.markAsRead
+
+// Announcements endpoints (placed before /:notificationId routes)
+notificationsRouter.get('/announcements', NotificationsController.listAnnouncements);
+notificationsRouter.post(
+  '/announcements',
+  authorizeRoles('ADMIN', 'TEACHER', 'SUPPORT'),
+  validateRequest(createAnnouncementValidation),
+  NotificationsController.createAnnouncement
+);
+notificationsRouter.delete(
+  '/announcements/:announcementId',
+  authorizeRoles('ADMIN', 'TEACHER'),
+  validateRequest(announcementIdParamValidation),
+  NotificationsController.deleteAnnouncement
 );
 
 // Omnichannel WhatsApp, Email & DLT SMS Control Center endpoints
@@ -455,4 +794,15 @@ notificationsRouter.post(
   authorizeRoles('ADMIN', 'TEACHER', 'SUPPORT'),
   validateRequest(nudgeStudentValidation),
   NotificationsController.nudgeStudent
+);
+
+notificationsRouter.patch(
+  '/:notificationId/read',
+  validateRequest(notificationIdParamValidation),
+  NotificationsController.markAsRead
+);
+notificationsRouter.delete(
+  '/:notificationId',
+  validateRequest(notificationIdParamValidation),
+  NotificationsController.dismissNotification
 );

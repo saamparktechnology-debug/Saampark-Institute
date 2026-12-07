@@ -1,0 +1,13 @@
+export * from './types/academic-suite.types';
+export * from './services/academic-suite.service';
+export * from './hooks/academic-suite.hook';
+export { StudentPerformanceView } from './components/StudentPerformanceView';
+export { AiDoubtSolverView } from './components/AiDoubtSolverView';
+export { PdfDownloadLibraryView } from './components/PdfDownloadLibraryView';
+export { StudentMyClassesView } from './components/StudentMyClassesView';
+export { NotificationsAndAnnouncementsView } from './components/NotificationsAndAnnouncementsView';
+export { StudentScheduleRoutineView } from './components/StudentScheduleRoutineView';
+export { AcademicDoubtsView } from './components/AcademicDoubtsView';
+export { QuestionBankView } from './components/QuestionBankView';
+export { LessonPlannerView } from './components/LessonPlannerView';
+export { MasterDataManagementView } from './components/MasterDataManagementView';

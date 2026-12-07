@@ -21,14 +21,19 @@ import { supportRouter } from '../modules/support/support.module';
 import { notificationsRouter } from '../modules/notifications/notifications.module';
 import { calendarRouter } from '../modules/calendar/calendar.module';
 import { systemRouter } from '../modules/system/system.module';
+import { aiDoubtsRouter } from '../modules/ai-doubts/ai-doubts.module';
+import { masterDataRouter } from '../modules/master-data/master-data.module';
+import { doubtsRouter } from '../modules/doubts/doubts.module';
+import { questionBankRouter } from '../modules/question-bank/question-bank.module';
+import { lessonPlannerRouter } from '../modules/lesson-planner/lesson-planner.module';
 import { apiResponse } from '../utils/apiResponse';
 
 export const v1Router = Router();
 
 v1Router.get('/health', (_req, res) => {
-  return apiResponse(res, 200, 'Online Learning Platform API is healthy', {
+  return apiResponse(res, 200, 'Saampark Institute Private Limited LMS API is healthy', {
     status: 'OK',
-    phase: 'PHASE_10_ENTERPRISE_READY',
+    phase: 'PHASE_16_SAAMPARK_LMS',
     timestamp: new Date().toISOString(),
   });
 });
@@ -54,3 +59,10 @@ v1Router.use('/support', supportRouter);
 v1Router.use('/notifications', notificationsRouter);
 v1Router.use('/calendar', calendarRouter);
 v1Router.use('/system', systemRouter);
+
+// Phases 13-15 Academic Modernization Modules
+v1Router.use('/ai-doubts', aiDoubtsRouter);
+v1Router.use('/master-data', masterDataRouter);
+v1Router.use('/doubts', doubtsRouter);
+v1Router.use('/question-bank', questionBankRouter);
+v1Router.use('/lesson-planner', lessonPlannerRouter);

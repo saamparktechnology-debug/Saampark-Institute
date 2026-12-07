@@ -148,4 +148,21 @@ export class CoursesController {
     );
     return apiResponse(res, 201, 'Doubt reply recorded and student notified', reply);
   });
+
+  static updateCourseCover = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const updated = await CoursesService.updateCourseCover(
+      req.user,
+      String(req.params.courseId),
+      req.body
+    );
+    return apiResponse(res, 200, 'Course cover picture updated successfully', updated);
+  });
+
+  static streamCourseCover = catchAsync(async (req: Request, res: Response) => {
+    const { buffer, mimeType } = CoursesService.readCourseCoverImage(String(req.params.fileName));
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.status(200).send(buffer);
+  });
 }

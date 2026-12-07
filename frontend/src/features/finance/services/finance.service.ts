@@ -8,6 +8,7 @@ import {
   PaymentTransactionItem,
   RedemptionRequestItem,
   ReferralSummaryData,
+  TeacherEarningsSummary,
   TeacherPayoutItem,
 } from '../types/finance.types';
 
@@ -125,6 +126,14 @@ export const financeService = {
 
   async listReferrals(): Promise<ReferralSummaryData> {
     const res = await apiClient.get<ApiEnvelope<ReferralSummaryData>>('/referrals');
+    return res.data.data;
+  },
+
+  async getTeacherEarningsSummary(teacherId?: string): Promise<TeacherEarningsSummary> {
+    const res = await apiClient.get<ApiEnvelope<TeacherEarningsSummary>>(
+      '/teacher-payouts/earnings-summary',
+      { params: teacherId ? { teacherId } : undefined }
+    );
     return res.data.data;
   },
 

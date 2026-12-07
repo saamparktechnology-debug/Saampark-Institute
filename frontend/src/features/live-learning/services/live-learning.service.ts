@@ -11,13 +11,7 @@ import {
   RecordingWatchProgressDto,
 } from '../types/live-learning.types';
 
-/**
- * 100% API-driven service for Live Learning (Jitsi Meet IFrame API + YouTube Live + 100ms),
- * YouTube Recordings & Session Attendance.
- * Zero hardcoded mock arrays.
- */
 export const liveLearningService = {
-  // 1. Live Classes (Jitsi Meet Default + YouTube Live + 100ms)
   async listLiveClasses(params?: Record<string, string | number>): Promise<LiveClassItem[]> {
     const res = await apiClient.get<ApiEnvelope<LiveClassItem[]>>('/live-classes', { params });
     return res.data.data;
@@ -25,15 +19,46 @@ export const liveLearningService = {
 
   async createLiveClass(payload: {
     courseId: string;
+    subjectId?: string | null;
     teacherId?: string;
     title: string;
     description?: string;
+    batchLabel?: string | null;
+    recordingEnabled?: boolean;
     scheduledStartAt: string;
     scheduledEndAt: string;
     provider?: 'JITSI_MEET' | 'YOUTUBE_LIVE' | 'HMS_100MS';
     youtubeLiveUrlOrId?: string | null;
   }): Promise<LiveClassItem> {
     const res = await apiClient.post<ApiEnvelope<LiveClassItem>>('/live-classes', payload);
+    return res.data.data;
+  },
+
+  async updateLiveClass(
+    liveClassId: string,
+    payload: {
+      title?: string;
+      description?: string | null;
+      subjectId?: string | null;
+      batchLabel?: string | null;
+      recordingEnabled?: boolean;
+      scheduledStartAt?: string;
+      scheduledEndAt?: string;
+      provider?: 'JITSI_MEET' | 'YOUTUBE_LIVE' | 'HMS_100MS';
+      youtubeLiveUrlOrId?: string | null;
+    }
+  ): Promise<LiveClassItem> {
+    const res = await apiClient.patch<ApiEnvelope<LiveClassItem>>(
+      `/live-classes/${liveClassId}`,
+      payload
+    );
+    return res.data.data;
+  },
+
+  async cancelLiveClass(liveClassId: string): Promise<LiveClassItem> {
+    const res = await apiClient.delete<ApiEnvelope<LiveClassItem>>(
+      `/live-classes/${liveClassId}`
+    );
     return res.data.data;
   },
 
@@ -81,7 +106,6 @@ export const liveLearningService = {
     return res.data.data;
   },
 
-  // 2. YouTube Recorded Classes & Watch Progress
   async listRecordings(params?: Record<string, string | number>): Promise<ClassRecordingItem[]> {
     const res = await apiClient.get<ApiEnvelope<ClassRecordingItem[]>>('/recordings', { params });
     return res.data.data;
@@ -125,7 +149,6 @@ export const liveLearningService = {
     return res.data.data;
   },
 
-  // 3. Session Attendance Codes, Audited Manual Overrides & Low-Attendance Warnings
   async listAttendanceSessions(
     params?: Record<string, string | number>
   ): Promise<AttendanceSessionItem[]> {

@@ -11,9 +11,10 @@ import { authenticate, authorizeRoles } from '../../middlewares/auth.middleware'
 import { validateRequest } from '../../middlewares/validate.middleware';
 
 /**
- * Pure deterministic calculator for Teacher Revenue-Share Payouts with Indian Section 194J TDS deduction.
+ * Deterministic calculator for Teacher Revenue-Share / Hybrid Payouts with Indian Section 194J TDS.
  * - Gross Teacher Share = `grossCourseCollections * (revenueSharePercent / 100)`
- * - TDS under Section 194J (Professional / Technical Services) = `grossTeacherShare * (tdsPercent / 100)` (Default 10%)
+ * - Taxable Gross = `grossTeacherShare + max(0, fixedOrBonusAdjustments)`
+ * - TDS under Section 194J = `grossTeacherShare * (tdsPercent / 100)` (Default 10%)
  * - Net Disbursable Payout = `max(0, grossTeacherShare - tdsAmount + adjustments)`
  */
 export function computeTeacherPayoutWithSection194JTds(params: {
@@ -80,10 +81,202 @@ export const settleTeacherPayoutValidation = {
 
 export class TeacherPayoutsService {
   /**
-   * Lists teacher revenue-share payout statements (C-014, C-029) enriched with Section 194J TDS breakdown:
-   * - TEACHER: Strictly own payout statements (`teacherId = actor.id`).
-   * - ADMIN: All platform teacher payouts.
+   * Real-time Teacher Earnings & Settlement Summary:
+   * - Computes live accrued earnings from verified CAPTURED course collections.
+   * - Shows per-course breakdown, settled vs. unsettled balance, and privacy-safe contribution history.
    */
+  static async getEarningsSummary(actor: AuthenticatedActor, requestedTeacherId?: string) {
+    if (actor.role !== 'TEACHER' && actor.role !== 'ADMIN') {
+      throw ApiError.forbidden('Access restricted to Teachers and Administrators.');
+    }
+
+    const teacherFilterId =
+      actor.role === 'TEACHER'
+        ? actor.id
+        : requestedTeacherId && requestedTeacherId.trim()
+        ? requestedTeacherId.trim()
+        : undefined;
+
+    const assignmentWhere: Prisma.CourseTeacherAssignmentWhereInput = {
+      status: 'ACTIVE',
+      ...(teacherFilterId ? { teacherId: teacherFilterId } : {}),
+    };
+
+    const assignments = await prisma.courseTeacherAssignment.findMany({
+      where: assignmentWhere,
+      include: {
+        teacher: { select: { id: true, fullName: true, email: true } },
+        course: { select: { id: true, code: true, title: true } },
+      },
+      orderBy: { assignedAt: 'desc' },
+    });
+
+    const courseIds = Array.from(new Set(assignments.map((a) => a.courseId)));
+    const teacherIds = Array.from(new Set(assignments.map((a) => a.teacherId)));
+
+    const [capturedPayments, existingPayouts, activeEnrollments, endedLiveClasses] =
+      await Promise.all([
+        courseIds.length > 0
+          ? prisma.paymentTransaction.findMany({
+              where: {
+                status: 'CAPTURED',
+                enrollment: { courseId: { in: courseIds } },
+              },
+              include: {
+                enrollment: {
+                  select: {
+                    courseId: true,
+                    planTypeSnapshot: true,
+                    course: { select: { code: true, title: true } },
+                  },
+                },
+              },
+              orderBy: { verifiedAt: 'desc' },
+            })
+          : [],
+        teacherIds.length > 0
+          ? prisma.teacherPayout.findMany({
+              where: {
+                teacherId: { in: teacherIds },
+                status: { in: ['APPROVED', 'PAID'] },
+              },
+            })
+          : [],
+        courseIds.length > 0
+          ? prisma.enrollment.groupBy({
+              by: ['courseId'],
+              where: {
+                courseId: { in: courseIds },
+                status: { in: ['ACTIVE', 'COMPLETED'] },
+              },
+              _count: { id: true },
+            })
+          : [],
+        courseIds.length > 0
+          ? prisma.liveClass.groupBy({
+              by: ['courseId', 'teacherId'],
+              where: {
+                courseId: { in: courseIds },
+                status: 'ENDED',
+              },
+              _count: { id: true },
+            })
+          : [],
+      ]);
+
+    const enrollmentCountByCourse = new Map<string, number>();
+    for (const row of activeEnrollments) {
+      enrollmentCountByCourse.set(row.courseId, row._count.id);
+    }
+
+    const liveCountByCourseTeacher = new Map<string, number>();
+    for (const row of endedLiveClasses) {
+      liveCountByCourseTeacher.set(`${row.courseId}:${row.teacherId}`, row._count.id);
+    }
+
+    const defaultTds = env.DEFAULT_TEACHER_TDS_PERCENT ?? 10;
+
+    const courseEarnings = assignments.map((a) => {
+      const coursePayments = capturedPayments.filter(
+        (p) => p.enrollment?.courseId === a.courseId
+      );
+      const totalCaptured = coursePayments.reduce((sum, p) => sum + Number(p.amount), 0);
+      const sharePct = Number(a.revenueSharePercent);
+
+      const calc = computeTeacherPayoutWithSection194JTds({
+        grossCollectionsInr: totalCaptured,
+        revenueSharePercent: sharePct,
+        tdsPercent: defaultTds,
+        adjustmentsInr: 0,
+      });
+
+      const relatedPayouts = existingPayouts.filter(
+        (p) => p.teacherId === a.teacherId && p.courseId === a.courseId
+      );
+      const settledGrossCollections = relatedPayouts.reduce(
+        (sum, p) => sum + Number(p.grossCourseCollections),
+        0
+      );
+      const settledPaid = relatedPayouts
+        .filter((p) => p.status === 'PAID')
+        .reduce((sum, p) => sum + Number(p.netPayoutAmount), 0);
+      const approvedPending = relatedPayouts
+        .filter((p) => p.status === 'APPROVED')
+        .reduce((sum, p) => sum + Number(p.netPayoutAmount), 0);
+
+      const unsettledCollections = Math.max(0, totalCaptured - settledGrossCollections);
+      const unsettledCalc = computeTeacherPayoutWithSection194JTds({
+        grossCollectionsInr: unsettledCollections,
+        revenueSharePercent: sharePct,
+        tdsPercent: defaultTds,
+        adjustmentsInr: 0,
+      });
+
+      return {
+        teacherId: a.teacherId,
+        teacherName: a.teacher.fullName,
+        teacherEmail: a.teacher.email,
+        courseId: a.courseId,
+        courseCode: a.course.code,
+        courseTitle: a.course.title,
+        assignmentRole: a.assignmentRole,
+        revenueSharePercent: sharePct.toFixed(2),
+        activeStudentsCount: enrollmentCountByCourse.get(a.courseId) || 0,
+        completedLiveClassesCount:
+          liveCountByCourseTeacher.get(`${a.courseId}:${a.teacherId}`) || 0,
+        capturedCollectionsInr: totalCaptured.toFixed(2),
+        grossShareInr: calc.grossShareAmountInr,
+        tdsAmountInr: calc.tdsAmountInr,
+        netShareInr: calc.netPayoutAmountInr,
+        settledPaidInr: settledPaid.toFixed(2),
+        approvedPendingInr: approvedPending.toFixed(2),
+        unsettledNetInr: unsettledCalc.netPayoutAmountInr,
+      };
+    });
+
+    const totalGrossEarned = courseEarnings.reduce((s, c) => s + Number(c.grossShareInr), 0);
+    const totalNetEarned = courseEarnings.reduce((s, c) => s + Number(c.netShareInr), 0);
+    const settledPaid = existingPayouts
+      .filter((p) => p.status === 'PAID')
+      .reduce((s, p) => s + Number(p.netPayoutAmount), 0);
+    const approvedPending = existingPayouts
+      .filter((p) => p.status === 'APPROVED')
+      .reduce((s, p) => s + Number(p.netPayoutAmount), 0);
+    const unsettledAccrued = courseEarnings.reduce((s, c) => s + Number(c.unsettledNetInr), 0);
+
+    // Privacy-safe contribution feed (no student PII or payment credentials)
+    const recentCollections = capturedPayments.slice(0, 20).map((p) => {
+      const assignment = assignments.find((a) => a.courseId === p.enrollment?.courseId);
+      const sharePct = assignment ? Number(assignment.revenueSharePercent) : 0;
+      const amt = Number(p.amount);
+      const grossShare = (amt * sharePct) / 100;
+      const netShare = grossShare * (1 - defaultTds / 100);
+      return {
+        id: p.id,
+        date: (p.verifiedAt || p.createdAt).toISOString(),
+        courseCode: p.enrollment?.course.code || 'COURSE',
+        courseTitle: p.enrollment?.course.title || 'Course',
+        planType: p.enrollment?.planTypeSnapshot || 'FULL',
+        collectedAmountInr: amt.toFixed(2),
+        revenueSharePercent: sharePct.toFixed(2),
+        netTeacherShareInr: netShare.toFixed(2),
+      };
+    });
+
+    return {
+      tdsPercent: defaultTds,
+      kpis: {
+        totalGrossEarnedInr: totalGrossEarned.toFixed(2),
+        totalNetEarnedInr: totalNetEarned.toFixed(2),
+        settledPaidInr: settledPaid.toFixed(2),
+        approvedPendingInr: approvedPending.toFixed(2),
+        unsettledAccruedInr: unsettledAccrued.toFixed(2),
+      },
+      courseEarnings,
+      recentCollections,
+    };
+  }
+
   static async listPayouts(actor: AuthenticatedActor) {
     if (actor.role !== 'TEACHER' && actor.role !== 'ADMIN') {
       throw ApiError.forbidden('Access restricted to Teachers and Administrators.');
@@ -101,6 +294,18 @@ export class TeacherPayoutsService {
       orderBy: { createdAt: 'desc' },
     });
 
+    const courseIds = Array.from(
+      new Set(rows.map((r) => r.courseId).filter((id): id is string => Boolean(id)))
+    );
+    const courses =
+      courseIds.length > 0
+        ? await prisma.course.findMany({
+            where: { id: { in: courseIds } },
+            select: { id: true, code: true, title: true },
+          })
+        : [];
+    const courseMap = new Map(courses.map((c) => [c.id, c]));
+
     return rows.map((p) => {
       const tdsCalc = computeTeacherPayoutWithSection194JTds({
         grossCollectionsInr: Number(p.grossCourseCollections),
@@ -108,6 +313,7 @@ export class TeacherPayoutsService {
         tdsPercent: env.DEFAULT_TEACHER_TDS_PERCENT ?? 10,
         adjustmentsInr: 0,
       });
+      const course = p.courseId ? courseMap.get(p.courseId) : null;
 
       return {
         id: p.id,
@@ -115,6 +321,8 @@ export class TeacherPayoutsService {
         teacherName: p.teacher.fullName,
         teacherEmail: p.teacher.email,
         courseId: p.courseId,
+        courseCode: course?.code || null,
+        courseTitle: course?.title || null,
         periodStart: p.periodStart.toISOString().slice(0, 10),
         periodEnd: p.periodEnd.toISOString().slice(0, 10),
         grossCourseCollections: p.grossCourseCollections.toFixed(2),
@@ -136,10 +344,6 @@ export class TeacherPayoutsService {
     });
   }
 
-  /**
-   * Calculates and generates a Teacher Revenue-Share Payout statement from verified `CAPTURED`
-   * course collections in `payment_transactions` for an assigned course (C-029), applying Section 194J TDS (default 10%).
-   */
   static async generateRevenueSharePayout(
     actor: AuthenticatedActor,
     payload: {
@@ -173,8 +377,32 @@ export class TeacherPayoutsService {
 
     const startDate = new Date(payload.periodStart);
     const endDate = new Date(payload.periodEnd);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) {
+      throw ApiError.badRequest('Select a valid payout period (periodEnd must be on or after periodStart).');
+    }
 
-    // Sum verified CAPTURED payment transactions for that course within the period
+    // Prevent duplicate payout for overlapping period on same teacher + course
+    const overlapping = await prisma.teacherPayout.findFirst({
+      where: {
+        teacherId: payload.teacherId,
+        courseId: payload.courseId,
+        status: { in: ['APPROVED', 'PAID'] },
+        periodStart: { lte: endDate },
+        periodEnd: { gte: startDate },
+      },
+      select: { id: true, periodStart: true, periodEnd: true, status: true },
+    });
+
+    if (overlapping) {
+      throw ApiError.conflict(
+        `A ${overlapping.status} payout already covers ${overlapping.periodStart
+          .toISOString()
+          .slice(0, 10)} to ${overlapping.periodEnd
+          .toISOString()
+          .slice(0, 10)} for this teacher and course.`
+      );
+    }
+
     const capturedAgg = await prisma.paymentTransaction.aggregate({
       where: {
         status: 'CAPTURED',
@@ -198,13 +426,18 @@ export class TeacherPayoutsService {
       adjustmentsInr: payload.adjustments,
     });
 
-    // Store net adjustment = (adjustments - tdsAmount) in `adjustments` column so DB columns reconcile cleanly
+    if (Number(calc.netPayoutAmountInr) <= 0) {
+      throw ApiError.unprocessable(
+        'Net payout is ₹0.00 for this period. Add a fixed salary/bonus adjustment or select a period with captured fee collections.'
+      );
+    }
+
     const netAdjustmentWithTds = (
       Number(calc.adjustmentsInr) - Number(calc.tdsAmountInr)
     ).toFixed(2);
     const notesWithTds = `${
-      payload.notes || 'Monthly revenue-share payout'
-    } [Sec 194J TDS @ ${calc.tdsPercent}% = ₹${calc.tdsAmountInr} deducted]`;
+      payload.notes || 'Teacher payout statement'
+    } [Sec 194J TDS @ ${calc.tdsPercent}% = ₹${calc.tdsAmountInr}]`;
 
     return prisma.$transaction(async (tx) => {
       const created = await tx.teacherPayout.create({
@@ -284,6 +517,14 @@ export class TeacherPayoutsService {
 }
 
 export class TeacherPayoutsController {
+  static getEarningsSummary = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const teacherId =
+      typeof req.query.teacherId === 'string' ? req.query.teacherId : undefined;
+    const summary = await TeacherPayoutsService.getEarningsSummary(req.user, teacherId);
+    return apiResponse(res, 200, 'Teacher earnings summary retrieved successfully', summary);
+  });
+
   static listPayouts = catchAsync(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     const list = await TeacherPayoutsService.listPayouts(req.user);
@@ -315,6 +556,7 @@ export class TeacherPayoutsController {
 export const teacherPayoutsRouter = Router();
 teacherPayoutsRouter.use(authenticate);
 
+teacherPayoutsRouter.get('/earnings-summary', TeacherPayoutsController.getEarningsSummary);
 teacherPayoutsRouter.get('/', TeacherPayoutsController.listPayouts);
 teacherPayoutsRouter.post(
   '/generate',

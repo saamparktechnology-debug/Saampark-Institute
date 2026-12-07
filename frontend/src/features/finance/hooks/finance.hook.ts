@@ -161,6 +161,13 @@ export function useReferralsQuery() {
   });
 }
 
+export function useTeacherEarningsSummaryQuery(teacherId?: string) {
+  return useQuery({
+    queryKey: [...queryKeys.finance.teacherPayouts(), 'earnings-summary', teacherId || 'self'] as const,
+    queryFn: () => financeService.getTeacherEarningsSummary(teacherId),
+  });
+}
+
 export function useTeacherPayoutsQuery() {
   return useQuery({
     queryKey: queryKeys.finance.teacherPayouts(),

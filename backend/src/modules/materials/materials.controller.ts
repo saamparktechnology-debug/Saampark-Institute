@@ -5,6 +5,15 @@ import { ApiError } from '../../utils/ApiError';
 import { MaterialsService } from './materials.service';
 
 export class MaterialsController {
+  static listAccessibleMaterials = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const list = await MaterialsService.listAccessibleMaterials(
+      req.user,
+      req.query as Record<string, unknown>
+    );
+    return apiResponse(res, 200, 'Accessible study materials retrieved successfully', list);
+  });
+
   static listCourseMaterials = catchAsync(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     const list = await MaterialsService.listMaterialsForCourse(
@@ -43,9 +52,10 @@ export class MaterialsController {
       req.query as Record<string, unknown>
     );
     res.setHeader('Content-Type', result.mimeType);
+    const disposition = result.inline ? 'inline' : 'attachment';
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${result.fileName.replace(/"/g, '')}"`
+      `${disposition}; filename="${result.fileName.replace(/"/g, '')}"`
     );
     return res.status(200).send(result.buffer);
   });
