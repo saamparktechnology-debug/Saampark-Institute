@@ -20,22 +20,37 @@ export function createApp(): Application {
     next();
   });
 
-  // Security headers & strict CORS allowlist
+  // Security headers & CORS policy:
+  // - /api/v1/public/*: open read-only GET CORS (no credentials) for marketing websites
+  // - All other routes: strict credentialed CORS allowlist from CORS_ORIGIN
   app.use(helmet());
-  app.use(
-    cors({
-      origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()),
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: [
-        'Content-Type',
-        'Authorization',
-        'X-Request-Id',
-        'Idempotency-Key',
-        'X-Razorpay-Signature',
-      ],
-    })
-  );
+
+  const publicCors = cors({
+    origin: '*',
+    credentials: false,
+    methods: ['GET', 'HEAD', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'X-Request-Id'],
+  });
+
+  const privateCors = cors({
+    origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Request-Id',
+      'Idempotency-Key',
+      'X-Razorpay-Signature',
+    ],
+  });
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith('/api/v1/public')) {
+      return publicCors(req, res, next);
+    }
+    return privateCors(req, res, next);
+  });
 
   app.use(cookieParser());
   // Support binary/base64 course material & assignment uploads up to 50 MB

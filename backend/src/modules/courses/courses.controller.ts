@@ -163,6 +163,7 @@ export class CoursesController {
     const { buffer, mimeType } = CoursesService.readCourseCoverImage(String(req.params.fileName));
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     return res.status(200).send(buffer);
   });
 }

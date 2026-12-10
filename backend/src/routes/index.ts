@@ -26,6 +26,7 @@ import { masterDataRouter } from '../modules/master-data/master-data.module';
 import { doubtsRouter } from '../modules/doubts/doubts.module';
 import { questionBankRouter } from '../modules/question-bank/question-bank.module';
 import { lessonPlannerRouter } from '../modules/lesson-planner/lesson-planner.module';
+import { publicRouter } from '../modules/public/public.module';
 import { apiResponse } from '../utils/apiResponse';
 
 export const v1Router = Router();
@@ -33,10 +34,13 @@ export const v1Router = Router();
 v1Router.get('/health', (_req, res) => {
   return apiResponse(res, 200, 'Saampark Institute Private Limited LMS API is healthy', {
     status: 'OK',
-    phase: 'PHASE_16_SAAMPARK_LMS',
+    phase: 'PHASE_17_SAAMPARK_LMS_PUBLIC_API',
     timestamp: new Date().toISOString(),
   });
 });
+
+// Public unauthenticated read-only website APIs
+v1Router.use('/public', publicRouter);
 
 v1Router.use('/auth', authRouter);
 v1Router.use('/webhooks', razorpayWebhooksRouter);
