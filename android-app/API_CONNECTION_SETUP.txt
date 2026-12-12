@@ -1,0 +1,36 @@
+SAAMPARK STUDENT - BACKEND CONNECTION NOTES
+
+Backend source checked:
+- Express + TypeScript + Prisma + MySQL
+- Default backend port: 4000
+- API mount prefix: /api/v1
+- Health endpoint: GET /api/v1/health
+- Student login: POST /api/v1/auth/login
+- Student registration: POST /api/v1/auth/student/register
+- Student dashboard: GET /api/v1/dashboards/student/summary (Bearer access token)
+
+Flutter configuration:
+- The default base URL is http://10.0.2.2:4000/api/v1 (Android emulator only).
+- For a physical Android phone, use your PC's LAN IPv4 address:
+  flutter run --dart-define=API_BASE_URL=http://192.168.1.XX:4000/api/v1
+- Replace 192.168.1.XX with the actual IPv4 address shown by ipconfig.
+- Phone and PC must be on the same Wi-Fi/network.
+- Start the backend and ensure MySQL is running before launching the app.
+- Set CORS_ORIGIN appropriately for browser clients. Native Flutter Dio requests are not subject to browser CORS enforcement.
+- For local HTTP on Android, verify AndroidManifest.xml permits cleartext traffic in debug builds only. Do not enable cleartext HTTP for production.
+
+What this Flutter revision connects:
+- Student login
+- Student registration
+- Server-side logout
+- Student dashboard summary (profile, attendance, wallet, enrolled courses, upcoming assignments)
+
+Not yet connected in this revision:
+- Individual course/material/assignment/exam/attendance/calendar/notification/wallet/certificate/referral/support screens.
+- These need their respective endpoint response mapping and UI integration.
+
+Important:
+- The backend archive included a .env file. Do not share that file publicly. If it contains real database passwords, JWT secrets, or provider credentials, rotate them before deployment.
+- Do not put production secrets in Flutter.
+- The backend's current auth controller returns accessToken in data, while refresh token is set as an HttpOnly cookie. This Flutter revision stores the access token; automatic refresh-token cookie persistence/rotation has not been implemented.
+- Run flutter pub get, flutter analyze, and flutter run on your development machine. This environment does not have Flutter SDK, so the revised Dart code has not been built here.
