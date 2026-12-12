@@ -65,7 +65,7 @@ function saveCoverImageToDisk(payload: {
     payload.coverImageFileName || `cover${ext}`,
   );
   const finalName = `${crypto.randomUUID()}-${baseName.endsWith(ext) ? baseName : baseName + ext}`;
-  const storageKey = `courses/covers/${finalName}`;
+  const storageKey = `cover-pic/${finalName}`;
   const saved = coverStorageAdapter.saveUploadedFileBuffer(
     storageKey,
     payload.coverImageBase64,
@@ -75,7 +75,7 @@ function saveCoverImageToDisk(payload: {
       "Failed to persist course cover image to storage.",
     );
   }
-  return `/api/v1/courses/covers/${encodeURIComponent(finalName)}`;
+  return `/api/v1/courses/cover-pic/${encodeURIComponent(finalName)}`;
 }
 
 export class CoursesService {
@@ -1280,9 +1280,9 @@ export class CoursesService {
     if (!safeName) {
       throw ApiError.notFound("Cover image not found.");
     }
-    const buf = coverStorageAdapter.readUploadedFileBuffer(
-      `courses/covers/${safeName}`,
-    );
+    const buf =
+      coverStorageAdapter.readUploadedFileBuffer(`cover-pic/${safeName}`) ||
+      coverStorageAdapter.readUploadedFileBuffer(`courses/covers/${safeName}`);
     if (!buf) {
       throw ApiError.notFound("Cover image not found on disk.");
     }

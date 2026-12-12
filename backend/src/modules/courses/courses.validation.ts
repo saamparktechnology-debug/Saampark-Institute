@@ -32,7 +32,7 @@ export const createCourseValidation = {
       .trim()
       .max(500)
       .refine(
-        (val) => !val || val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/api/v1/courses/covers/'),
+        (val) => !val || val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/api/v1/courses/cover-pic/') || val.startsWith('/api/v1/courses/covers/'),
         'thumbnailUrl must be a valid URL or uploaded cover path'
       )
       .optional()

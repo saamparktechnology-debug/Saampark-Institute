@@ -117,6 +117,40 @@ export function useCreateRecordingMutation() {
   });
 }
 
+export function useUploadRecordingMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      file,
+      meta,
+      onProgress,
+    }: {
+      file: File;
+      meta: Parameters<typeof liveLearningService.uploadRecording>[1];
+      onProgress?: (percent: number) => void;
+    }) => liveLearningService.uploadRecording(file, meta, onProgress),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.liveLearning.all });
+    },
+  });
+}
+
+export function useUpdateRecordingMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      recordingId,
+      payload,
+    }: {
+      recordingId: string;
+      payload: Parameters<typeof liveLearningService.updateRecording>[1];
+    }) => liveLearningService.updateRecording(recordingId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.liveLearning.all });
+    },
+  });
+}
+
 export function useUpdateRecordingStatusMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -127,6 +161,16 @@ export function useUpdateRecordingStatusMutation() {
       recordingId: string;
       status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
     }) => liveLearningService.updateRecordingStatus(recordingId, status),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.liveLearning.all });
+    },
+  });
+}
+
+export function useDeleteRecordingMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (recordingId: string) => liveLearningService.deleteRecording(recordingId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.liveLearning.all });
     },
@@ -158,10 +202,14 @@ export function useSaveWatchProgressMutation() {
   });
 }
 
-export function useAttendanceSessionsQuery(filters?: Record<string, string | number>) {
+export function useAttendanceSessionsQuery(
+  filters?: Record<string, string | number>,
+  options?: { refetchInterval?: number | false }
+) {
   return useQuery({
     queryKey: queryKeys.liveLearning.attendanceSessions(filters),
     queryFn: () => liveLearningService.listAttendanceSessions(filters),
+    refetchInterval: options?.refetchInterval ?? false,
   });
 }
 

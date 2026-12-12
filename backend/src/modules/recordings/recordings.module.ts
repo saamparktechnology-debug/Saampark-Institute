@@ -1,7 +1,11 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { z } from 'zod';
 import { Request, Response, Router } from 'express';
 import { CourseStatus, Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
+import { env } from '../../config/env';
 import { AuthenticatedActor } from '../../types/express';
 import { ApiError } from '../../utils/ApiError';
 import { apiResponse } from '../../utils/apiResponse';
@@ -14,6 +18,62 @@ import {
 import { validateRequest } from '../../middlewares/validate.middleware';
 import { OmnichannelMessagingService } from '../../integrations/messaging.adapter';
 import { buildSafeYouTubeEmbedUrl } from '../../integrations/providers.adapter';
+
+// ----------------------------------------------------------------------------
+// LOCAL VPS RECORDING STORAGE CONFIG (/backend/uploads/recordings)
+// ----------------------------------------------------------------------------
+
+export const MAX_RECORDING_SIZE_BYTES = 500 * 1024 * 1024; // 500 MB max per recording
+
+export const RECORDING_MIME_TO_EXT: Record<string, string> = {
+  'video/webm': '.webm',
+  'video/mp4': '.mp4',
+  'video/x-matroska': '.mkv',
+  'video/quicktime': '.mov',
+  'video/ogg': '.ogg',
+};
+
+export const RECORDING_EXT_TO_MIME: Record<string, string> = {
+  '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
+  '.mkv': 'video/x-matroska',
+  '.mov': 'video/quicktime',
+  '.ogg': 'video/ogg',
+};
+
+export function getRecordingsUploadDir(): string {
+  const configured = env.LOCAL_UPLOAD_DIR || './uploads';
+  const baseDir = path.resolve(
+    process.cwd(),
+    configured && !configured.startsWith('/var/www') ? configured : './uploads'
+  );
+  return path.join(baseDir, 'recordings');
+}
+
+export function resolveLocalRecordingPath(fileKey: string): string {
+  const safeName = path.basename(fileKey).replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!safeName || safeName.includes('..')) {
+    throw ApiError.badRequest('Invalid recording file identifier.', 'VALIDATION_ERROR');
+  }
+  return path.join(getRecordingsUploadDir(), safeName);
+}
+
+export function getMimeTypeForRecordingFile(fileKey: string): string {
+  const ext = path.extname(fileKey).toLowerCase();
+  return RECORDING_EXT_TO_MIME[ext] || 'video/webm';
+}
+
+export function getLocalRecordingFileSize(fileKey: string): number | null {
+  try {
+    const fullPath = resolveLocalRecordingPath(fileKey);
+    if (fs.existsSync(fullPath)) {
+      return fs.statSync(fullPath).size;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 // ----------------------------------------------------------------------------
 // YOUTUBE VIDEO ID EXTRACTION, ANTI-PIRACY WATERMARK & WATCH PROGRESS (C-022)
@@ -110,12 +170,31 @@ export const createRecordingValidation = {
   }),
 };
 
+export const updateRecordingValidation = {
+  params: z.object({
+    recordingId: z.string().uuid('Valid recordingId UUID is required'),
+  }),
+  body: z.object({
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(200).optional(),
+    liveClassId: z.string().uuid().optional().nullable(),
+    durationSeconds: z.number().int().min(0).optional(),
+    status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']).optional(),
+    youtubeUrlOrId: z.string().trim().min(11).max(255).optional(),
+  }),
+};
+
 export const updateRecordingStatusValidation = {
   params: z.object({
     recordingId: z.string().uuid('Valid recordingId UUID is required'),
   }),
   body: z.object({
     status: z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']),
+  }),
+};
+
+export const recordingIdParamValidation = {
+  params: z.object({
+    recordingId: z.string().uuid('Valid recordingId UUID is required'),
   }),
 };
 
@@ -149,6 +228,10 @@ export interface ClassRecordingDto {
   provider: string;
   youtubeVideoId: string;
   safeEmbedUrl: string;
+  streamUrl: string | null;
+  downloadUrl: string | null;
+  fileSizeBytes: number | null;
+  canDownload: boolean;
   durationSeconds: number;
   status: CourseStatus;
   publishedAt: string;
@@ -172,6 +255,64 @@ export interface ClassRecordingDto {
 // ----------------------------------------------------------------------------
 
 export class RecordingsService {
+  private static buildRecordingDto(
+    r: {
+      id: string;
+      courseId: string;
+      liveClassId: string | null;
+      title: string;
+      provider: string;
+      youtubeVideoId: string;
+      durationSeconds: number;
+      status: CourseStatus;
+      publishedAt: Date;
+      createdAt: Date;
+      course: { id: string; code: string; title: string };
+      liveClass?: { id: string; title: string } | null;
+    },
+    actor: AuthenticatedActor,
+    watermarkMeta: ClassRecordingDto['watermarkMeta'],
+    myWatchProgress: RecordingWatchProgressDto | null,
+    watchAnalytics?: ClassRecordingDto['watchAnalytics']
+  ): ClassRecordingDto {
+    const isLocal = r.provider === 'LOCAL_VPS';
+    const canDownload = isLocal && (actor.role === 'ADMIN' || actor.role === 'TEACHER');
+
+    const startParam =
+      !isLocal &&
+      myWatchProgress &&
+      myWatchProgress.lastPositionSeconds > 5 &&
+      !myWatchProgress.completed
+        ? `&start=${Math.floor(myWatchProgress.lastPositionSeconds)}`
+        : '';
+
+    return {
+      id: r.id,
+      courseId: r.courseId,
+      courseCode: r.course.code,
+      courseTitle: r.course.title,
+      liveClassId: r.liveClassId,
+      liveClassTitle: r.liveClass?.title || null,
+      title: r.title,
+      provider: r.provider,
+      youtubeVideoId: r.youtubeVideoId,
+      safeEmbedUrl: isLocal
+        ? `/api/v1/recordings/${r.id}/stream`
+        : `${buildSafeYouTubeEmbedUrl(r.youtubeVideoId)}${startParam}`,
+      streamUrl: isLocal ? `/api/v1/recordings/${r.id}/stream` : null,
+      downloadUrl: canDownload ? `/api/v1/recordings/${r.id}/download` : null,
+      fileSizeBytes: isLocal ? getLocalRecordingFileSize(r.youtubeVideoId) : null,
+      canDownload,
+      durationSeconds: r.durationSeconds,
+      status: r.status,
+      publishedAt: r.publishedAt.toISOString(),
+      createdAt: r.createdAt.toISOString(),
+      watermarkMeta,
+      myWatchProgress,
+      watchAnalytics,
+    };
+  }
+
   /**
    * Lists recorded classes strictly scoped by role (C-013, C-022, C-026, C-027)
    * and attaches anti-piracy viewer watermark metadata + resume watch progress.
@@ -269,7 +410,6 @@ export class RecordingsService {
     return rows.map((r) => {
       const myWatchProgress = latestByRecAndUser.get(`${r.id}:${actor.id}`) || null;
 
-      // Aggregate cohort watch telemetry for Teachers & Admins
       let watchAnalytics: ClassRecordingDto['watchAnalytics'];
       if (actor.role !== 'STUDENT') {
         const entriesForRec: RecordingWatchProgressDto[] = [];
@@ -296,30 +436,7 @@ export class RecordingsService {
         };
       }
 
-      const startParam =
-        myWatchProgress && myWatchProgress.lastPositionSeconds > 5 && !myWatchProgress.completed
-          ? `&start=${Math.floor(myWatchProgress.lastPositionSeconds)}`
-          : '';
-
-      return {
-        id: r.id,
-        courseId: r.courseId,
-        courseCode: r.course.code,
-        courseTitle: r.course.title,
-        liveClassId: r.liveClassId,
-        liveClassTitle: r.liveClass?.title || null,
-        title: r.title,
-        provider: r.provider,
-        youtubeVideoId: r.youtubeVideoId,
-        safeEmbedUrl: `${buildSafeYouTubeEmbedUrl(r.youtubeVideoId)}${startParam}`,
-        durationSeconds: r.durationSeconds,
-        status: r.status,
-        publishedAt: r.publishedAt.toISOString(),
-        createdAt: r.createdAt.toISOString(),
-        watermarkMeta,
-        myWatchProgress,
-        watchAnalytics,
-      };
+      return this.buildRecordingDto(r, actor, watermarkMeta, myWatchProgress, watchAnalytics);
     });
   }
 
@@ -393,7 +510,6 @@ export class RecordingsService {
     await assertCourseAccessScope(actor, payload.courseId);
 
     const youtubeVideoId = extractAndValidateYouTubeVideoId(payload.youtubeUrlOrId);
-    const safeEmbedUrl = buildSafeYouTubeEmbedUrl(youtubeVideoId);
 
     const created = await prisma.$transaction(async (tx) => {
       const rec = await tx.classRecording.create({
@@ -422,6 +538,7 @@ export class RecordingsService {
           afterDataJson: JSON.stringify({
             courseId: rec.courseId,
             title: rec.title,
+            provider: rec.provider,
             youtubeVideoId: rec.youtubeVideoId,
             status: rec.status,
           }),
@@ -439,42 +556,124 @@ export class RecordingsService {
       body: `The recorded class video for ${created.course.code} (${created.title}) is now available in your Recorded Classes library.`,
     });
 
-    return {
-      id: created.id,
-      courseId: created.courseId,
-      courseCode: created.course.code,
-      courseTitle: created.course.title,
-      liveClassId: created.liveClassId,
-      liveClassTitle: created.liveClass?.title || null,
-      title: created.title,
-      provider: created.provider,
-      youtubeVideoId: created.youtubeVideoId,
-      safeEmbedUrl,
-      durationSeconds: created.durationSeconds,
-      status: created.status,
-      publishedAt: created.publishedAt.toISOString(),
-      createdAt: created.createdAt.toISOString(),
-      watermarkMeta: buildStudentWatermarkPayload({
+    return this.buildRecordingDto(
+      created,
+      actor,
+      buildStudentWatermarkPayload({
         id: actor.id,
         fullName: actor.fullName,
         email: actor.email,
       }),
-      myWatchProgress: null,
-      watchAnalytics: {
+      null,
+      {
         uniqueViewersCount: 0,
         completedViewersCount: 0,
         averageCompletionPercent: 0,
-      },
-    };
+      }
+    );
   }
 
-  static async updateRecordingStatus(
+  /**
+   * Registers a locally uploaded video file saved under `/backend/uploads/recordings/<fileKey>`.
+   */
+  static async createLocalUploadedRecording(
     actor: AuthenticatedActor,
-    recordingId: string,
-    status: CourseStatus
+    payload: {
+      courseId: string;
+      liveClassId?: string | null;
+      title: string;
+      fileKey: string;
+      durationSeconds: number;
+      status: CourseStatus;
+    }
   ): Promise<ClassRecordingDto> {
     if (actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
-      throw ApiError.forbidden('Only Administrators or assigned Teachers can update recording status.');
+      throw ApiError.forbidden('Only Administrators or assigned Teachers can upload class recordings.');
+    }
+
+    await assertCourseAccessScope(actor, payload.courseId);
+
+    const created = await prisma.$transaction(async (tx) => {
+      const rec = await tx.classRecording.create({
+        data: {
+          courseId: payload.courseId,
+          liveClassId: payload.liveClassId || null,
+          title: payload.title,
+          provider: 'LOCAL_VPS',
+          youtubeVideoId: payload.fileKey,
+          durationSeconds: payload.durationSeconds,
+          status: payload.status,
+          publishedAt: new Date(),
+        },
+        include: {
+          course: { select: { id: true, code: true, title: true } },
+          liveClass: { select: { id: true, title: true } },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.id,
+          action: 'CLASS_RECORDING_UPLOADED_LOCAL',
+          entityType: 'ClassRecording',
+          entityId: rec.id,
+          afterDataJson: JSON.stringify({
+            courseId: rec.courseId,
+            title: rec.title,
+            provider: 'LOCAL_VPS',
+            fileKey: payload.fileKey,
+            status: rec.status,
+          }),
+        },
+      });
+
+      return rec;
+    });
+
+    if (created.status === 'PUBLISHED') {
+      await OmnichannelMessagingService.dispatchToCourseCohort({
+        actorId: actor.id,
+        courseId: created.courseId,
+        eventType: 'RECORDING_PUBLISHED',
+        title: `Recorded Class Uploaded: ${created.title}`,
+        body: `A new recorded class for ${created.course.code} (${created.title}) is now available in your Recorded Classes library.`,
+      });
+    }
+
+    return this.buildRecordingDto(
+      created,
+      actor,
+      buildStudentWatermarkPayload({
+        id: actor.id,
+        fullName: actor.fullName,
+        email: actor.email,
+      }),
+      null,
+      {
+        uniqueViewersCount: 0,
+        completedViewersCount: 0,
+        averageCompletionPercent: 0,
+      }
+    );
+  }
+
+  /**
+   * Updates recording metadata (title, duration, status, liveClassId, or YouTube ID).
+   * Scoped to ADMIN (all courses) and TEACHER (actively assigned courses only).
+   */
+  static async updateRecording(
+    actor: AuthenticatedActor,
+    recordingId: string,
+    payload: {
+      title?: string;
+      liveClassId?: string | null;
+      durationSeconds?: number;
+      status?: CourseStatus;
+      youtubeUrlOrId?: string;
+    }
+  ): Promise<ClassRecordingDto> {
+    if (actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
+      throw ApiError.forbidden('Only Administrators or assigned Teachers can edit class recordings.');
     }
 
     const existing = await prisma.classRecording.findUnique({
@@ -486,10 +685,23 @@ export class RecordingsService {
 
     await assertCourseAccessScope(actor, existing.courseId);
 
+    const updateData: Prisma.ClassRecordingUpdateInput = {};
+    if (payload.title !== undefined) updateData.title = payload.title;
+    if (payload.durationSeconds !== undefined) updateData.durationSeconds = payload.durationSeconds;
+    if (payload.status !== undefined) updateData.status = payload.status;
+    if (payload.liveClassId !== undefined) {
+      updateData.liveClass = payload.liveClassId
+        ? { connect: { id: payload.liveClassId } }
+        : { disconnect: true };
+    }
+    if (payload.youtubeUrlOrId !== undefined && existing.provider === 'YOUTUBE') {
+      updateData.youtubeVideoId = extractAndValidateYouTubeVideoId(payload.youtubeUrlOrId);
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const rec = await tx.classRecording.update({
         where: { id: recordingId },
-        data: { status },
+        data: updateData,
         include: {
           course: { select: { id: true, code: true, title: true } },
           liveClass: { select: { id: true, title: true } },
@@ -499,38 +711,159 @@ export class RecordingsService {
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'CLASS_RECORDING_STATUS_UPDATED',
+          action: 'CLASS_RECORDING_UPDATED',
           entityType: 'ClassRecording',
           entityId: recordingId,
-          beforeDataJson: JSON.stringify({ status: existing.status }),
-          afterDataJson: JSON.stringify({ status }),
+          beforeDataJson: JSON.stringify({
+            title: existing.title,
+            durationSeconds: existing.durationSeconds,
+            status: existing.status,
+          }),
+          afterDataJson: JSON.stringify({
+            title: rec.title,
+            durationSeconds: rec.durationSeconds,
+            status: rec.status,
+          }),
         },
       });
 
       return rec;
     });
 
-    return {
-      id: updated.id,
-      courseId: updated.courseId,
-      courseCode: updated.course.code,
-      courseTitle: updated.course.title,
-      liveClassId: updated.liveClassId,
-      liveClassTitle: updated.liveClass?.title || null,
-      title: updated.title,
-      provider: updated.provider,
-      youtubeVideoId: updated.youtubeVideoId,
-      safeEmbedUrl: buildSafeYouTubeEmbedUrl(updated.youtubeVideoId),
-      durationSeconds: updated.durationSeconds,
-      status: updated.status,
-      publishedAt: updated.publishedAt.toISOString(),
-      createdAt: updated.createdAt.toISOString(),
-      watermarkMeta: buildStudentWatermarkPayload({
+    return this.buildRecordingDto(
+      updated,
+      actor,
+      buildStudentWatermarkPayload({
         id: actor.id,
         fullName: actor.fullName,
         email: actor.email,
       }),
-      myWatchProgress: null,
+      null
+    );
+  }
+
+  static async updateRecordingStatus(
+    actor: AuthenticatedActor,
+    recordingId: string,
+    status: CourseStatus
+  ): Promise<ClassRecordingDto> {
+    return this.updateRecording(actor, recordingId, { status });
+  }
+
+  /**
+   * Deletes a recording record and removes its physical file from `/backend/uploads/recordings/` if LOCAL_VPS.
+   * Scoped to ADMIN (all courses) and TEACHER (actively assigned courses only).
+   */
+  static async deleteRecording(
+    actor: AuthenticatedActor,
+    recordingId: string
+  ): Promise<{ id: string; deletedFile: boolean }> {
+    if (actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
+      throw ApiError.forbidden('Only Administrators or assigned Teachers can delete class recordings.');
+    }
+
+    const existing = await prisma.classRecording.findUnique({
+      where: { id: recordingId },
+    });
+    if (!existing) {
+      throw ApiError.notFound('Class recording not found.');
+    }
+
+    await assertCourseAccessScope(actor, existing.courseId);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.classRecording.delete({ where: { id: recordingId } });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.id,
+          action: 'CLASS_RECORDING_DELETED',
+          entityType: 'ClassRecording',
+          entityId: recordingId,
+          beforeDataJson: JSON.stringify({
+            courseId: existing.courseId,
+            title: existing.title,
+            provider: existing.provider,
+            youtubeVideoId: existing.youtubeVideoId,
+          }),
+        },
+      });
+    });
+
+    let deletedFile = false;
+    if (existing.provider === 'LOCAL_VPS') {
+      try {
+        const fullPath = resolveLocalRecordingPath(existing.youtubeVideoId);
+        if (fs.existsSync(fullPath)) {
+          fs.unlinkSync(fullPath);
+          deletedFile = true;
+        }
+      } catch {
+        // Ignore disk unlink errors if already missing
+      }
+    }
+
+    return { id: recordingId, deletedFile };
+  }
+
+  /**
+   * Resolves a LOCAL_VPS recording file on disk after enforcing role & course access permissions.
+   */
+  static async resolveAccessibleLocalRecording(
+    actor: AuthenticatedActor,
+    recordingId: string,
+    requireDownloadPermission: boolean
+  ): Promise<{
+    recording: { id: string; title: string; youtubeVideoId: string; courseCode: string };
+    filePath: string;
+    mimeType: string;
+    fileSize: number;
+  }> {
+    if (requireDownloadPermission && actor.role !== 'ADMIN' && actor.role !== 'TEACHER') {
+      throw ApiError.forbidden(
+        'Only Administrators and assigned Teachers have permission to download class recordings.'
+      );
+    }
+
+    const rec = await prisma.classRecording.findUnique({
+      where: { id: recordingId },
+      include: { course: { select: { code: true } } },
+    });
+
+    if (!rec) {
+      throw ApiError.notFound('Class recording not found.');
+    }
+
+    if (actor.role === 'STUDENT' && rec.status !== 'PUBLISHED') {
+      throw ApiError.forbidden('This recording is not published yet.');
+    }
+
+    await assertCourseAccessScope(actor, rec.courseId);
+
+    if (rec.provider !== 'LOCAL_VPS') {
+      throw ApiError.badRequest(
+        'This recording is hosted on YouTube and does not have a local downloadable file.',
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const filePath = resolveLocalRecordingPath(rec.youtubeVideoId);
+    if (!fs.existsSync(filePath)) {
+      throw ApiError.notFound(
+        'Recording video file is missing from server storage (/backend/uploads/recordings).'
+      );
+    }
+
+    const stat = fs.statSync(filePath);
+    return {
+      recording: {
+        id: rec.id,
+        title: rec.title,
+        youtubeVideoId: rec.youtubeVideoId,
+        courseCode: rec.course.code,
+      },
+      filePath,
+      mimeType: getMimeTypeForRecordingFile(rec.youtubeVideoId),
+      fileSize: stat.size,
     };
   }
 }
@@ -555,6 +888,124 @@ export class RecordingsController {
     return apiResponse(res, 201, 'YouTube class recording registered and validated', created);
   });
 
+  /**
+   * Streams raw binary video upload directly into `/backend/uploads/recordings/<fileKey>`.
+   * Query params: courseId, title, liveClassId?, durationSeconds?, status?, fileName?
+   */
+  static uploadLocal = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    if (req.user.role !== 'ADMIN' && req.user.role !== 'TEACHER') {
+      throw ApiError.forbidden('Only Administrators or assigned Teachers can upload recordings.');
+    }
+
+    const courseId = typeof req.query.courseId === 'string' ? req.query.courseId.trim() : '';
+    const title = typeof req.query.title === 'string' ? req.query.title.trim() : '';
+    const liveClassId =
+      typeof req.query.liveClassId === 'string' && req.query.liveClassId.trim()
+        ? req.query.liveClassId.trim()
+        : null;
+    const durationSeconds = Math.max(0, Math.floor(Number(req.query.durationSeconds || 0) || 0));
+    const rawStatus =
+      typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : 'PUBLISHED';
+    const status: CourseStatus =
+      rawStatus === 'DRAFT' || rawStatus === 'ARCHIVED' ? rawStatus : 'PUBLISHED';
+
+    if (!courseId || !/^[0-9a-f-]{36}$/i.test(courseId)) {
+      throw ApiError.badRequest('Valid courseId UUID query parameter is required.');
+    }
+    if (title.length < 3 || title.length > 200) {
+      throw ApiError.badRequest('Recording title (3-200 chars) query parameter is required.');
+    }
+
+    await assertCourseAccessScope(req.user, courseId);
+
+    const rawMime = String(req.headers['content-type'] || 'video/webm')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    const rawFileName =
+      typeof req.query.fileName === 'string' ? req.query.fileName.trim() : '';
+    const extFromName = path.extname(rawFileName).toLowerCase();
+    const ext =
+      RECORDING_MIME_TO_EXT[rawMime] ||
+      (RECORDING_EXT_TO_MIME[extFromName] ? extFromName : null);
+
+    if (!ext) {
+      throw ApiError.badRequest(
+        'Unsupported video format. Allowed formats: .webm, .mp4, .mkv, .mov, .ogg.'
+      );
+    }
+
+    const uploadDir = getRecordingsUploadDir();
+    fs.mkdirSync(uploadDir, { recursive: true });
+
+    // Compact <=25 char fileKey fits comfortably inside ClassRecording.youtubeVideoId VarChar(32)
+    const fileKey = `rec_${crypto.randomBytes(8).toString('hex')}${ext}`;
+    const targetPath = path.join(uploadDir, fileKey);
+
+    await new Promise<void>((resolve, reject) => {
+      let receivedBytes = 0;
+      const writeStream = fs.createWriteStream(targetPath);
+
+      const cleanupAndReject = (err: Error) => {
+        writeStream.destroy();
+        try {
+          if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath);
+        } catch {
+          // ignore
+        }
+        reject(err);
+      };
+
+      req.on('data', (chunk: Buffer) => {
+        receivedBytes += chunk.length;
+        if (receivedBytes > MAX_RECORDING_SIZE_BYTES) {
+          req.pause();
+          cleanupAndReject(
+            ApiError.badRequest(
+              `Recording exceeds maximum allowed size of ${Math.round(
+                MAX_RECORDING_SIZE_BYTES / (1024 * 1024)
+              )} MB.`
+            )
+          );
+        }
+      });
+
+      req.on('error', (err) => cleanupAndReject(err));
+      writeStream.on('error', (err) => cleanupAndReject(err));
+      writeStream.on('finish', () => {
+        if (receivedBytes === 0) {
+          cleanupAndReject(ApiError.badRequest('Uploaded video file is empty.'));
+          return;
+        }
+        resolve();
+      });
+
+      req.pipe(writeStream);
+    });
+
+    const created = await RecordingsService.createLocalUploadedRecording(req.user, {
+      courseId,
+      liveClassId,
+      title,
+      fileKey,
+      durationSeconds,
+      status,
+    });
+
+    return apiResponse(res, 201, 'Class recording uploaded to server storage', created);
+  });
+
+  static update = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const updated = await RecordingsService.updateRecording(
+      req.user,
+      String(req.params.recordingId),
+      req.body
+    );
+    return apiResponse(res, 200, 'Recording updated successfully', updated);
+  });
+
   static updateStatus = catchAsync(async (req: Request, res: Response) => {
     if (!req.user) throw ApiError.unauthorized();
     const updated = await RecordingsService.updateRecordingStatus(
@@ -563,6 +1014,78 @@ export class RecordingsController {
       req.body.status
     );
     return apiResponse(res, 200, 'Recording status updated', updated);
+  });
+
+  static remove = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const result = await RecordingsService.deleteRecording(
+      req.user,
+      String(req.params.recordingId)
+    );
+    return apiResponse(res, 200, 'Recording deleted successfully', result);
+  });
+
+  static stream = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { filePath, mimeType, fileSize } =
+      await RecordingsService.resolveAccessibleLocalRecording(
+        req.user,
+        String(req.params.recordingId),
+        false
+      );
+
+    const range = req.headers.range;
+    if (range) {
+      const parts = range.replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+      if (Number.isNaN(start) || start < 0 || start >= fileSize || end >= fileSize) {
+        res.status(416).setHeader('Content-Range', `bytes */${fileSize}`);
+        return res.end();
+      }
+      const chunkSize = end - start + 1;
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunkSize,
+        'Content-Type': mimeType,
+        'Cache-Control': 'private, max-age=3600',
+      });
+      return fs.createReadStream(filePath, { start, end }).pipe(res);
+    }
+
+    res.writeHead(200, {
+      'Content-Length': fileSize,
+      'Content-Type': mimeType,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'private, max-age=3600',
+    });
+    return fs.createReadStream(filePath).pipe(res);
+  });
+
+  static download = catchAsync(async (req: Request, res: Response) => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { recording, filePath, mimeType, fileSize } =
+      await RecordingsService.resolveAccessibleLocalRecording(
+        req.user,
+        String(req.params.recordingId),
+        true
+      );
+
+    const ext = path.extname(recording.youtubeVideoId) || '.webm';
+    const safeTitle = recording.title
+      .replace(/[^a-zA-Z0-9._-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 80);
+    const downloadFileName = `${recording.courseCode}_${safeTitle || 'recording'}${ext}`;
+
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Length', String(fileSize));
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${downloadFileName}"`
+    );
+    return fs.createReadStream(filePath).pipe(res);
   });
 
   static saveProgress = catchAsync(async (req: Request, res: Response) => {
@@ -586,11 +1109,39 @@ recordingsRouter.post(
   validateRequest(createRecordingValidation),
   RecordingsController.create
 );
+recordingsRouter.post(
+  '/upload',
+  authorizeRoles('ADMIN', 'TEACHER'),
+  RecordingsController.uploadLocal
+);
+recordingsRouter.get(
+  '/:recordingId/stream',
+  validateRequest(recordingIdParamValidation),
+  RecordingsController.stream
+);
+recordingsRouter.get(
+  '/:recordingId/download',
+  authorizeRoles('ADMIN', 'TEACHER'),
+  validateRequest(recordingIdParamValidation),
+  RecordingsController.download
+);
+recordingsRouter.patch(
+  '/:recordingId',
+  authorizeRoles('ADMIN', 'TEACHER'),
+  validateRequest(updateRecordingValidation),
+  RecordingsController.update
+);
 recordingsRouter.patch(
   '/:recordingId/status',
   authorizeRoles('ADMIN', 'TEACHER'),
   validateRequest(updateRecordingStatusValidation),
   RecordingsController.updateStatus
+);
+recordingsRouter.delete(
+  '/:recordingId',
+  authorizeRoles('ADMIN', 'TEACHER'),
+  validateRequest(recordingIdParamValidation),
+  RecordingsController.remove
 );
 recordingsRouter.post(
   '/:recordingId/progress',

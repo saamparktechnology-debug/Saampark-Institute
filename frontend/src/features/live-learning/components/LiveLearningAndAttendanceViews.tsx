@@ -13,6 +13,7 @@ import {
   useAttendanceSessionsQuery,
   useCreateLiveClassMutation,
   useCreateRecordingMutation,
+  useDeleteRecordingMutation,
   useGenerateAttendanceCodeMutation,
   useIssueLiveJoinTokenMutation,
   useLeaveLiveClassMutation,
@@ -25,8 +26,11 @@ import {
   useSubmitAttendanceCodeMutation,
   useUpdateAttendanceSessionStatusMutation,
   useUpdateLiveClassStatusMutation,
+  useUpdateRecordingMutation,
   useUpdateRecordingStatusMutation,
+  useUploadRecordingMutation,
 } from "../hooks/live-learning.hook";
+import { liveLearningService } from "../services/live-learning.service";
 import {
   ATTENDANCE_EXPIRY_PRESETS,
   ATTENDANCE_MARK_STATUS_OPTIONS,
@@ -50,6 +54,11 @@ import {
   Plus,
   Edit3,
   ExternalLink,
+  Upload,
+  Download,
+  Trash2,
+  X,
+  HardDrive,
 } from "lucide-react";
 
 declare global {
@@ -1009,14 +1018,21 @@ export function RoleLiveClassesView({
 }
 
 // ============================================================================
-// 2. YOUTUBE RECORDED CLASSES VIEW (COURSE-SCOPED PLAYLIST & CLEAN YOUTUBE PLAYER)
+// 2. RECORDED CLASSES VIEW (SERVER UPLOADS + YOUTUBE + FULL CRUD & DOWNLOAD)
 // ============================================================================
+
+function formatRecordingFileSize(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return "";
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function RoleRecordedClassesView({
   role,
 }: {
-  role: "TEACHER" | "STUDENT";
+  role: "ADMIN" | "TEACHER" | "STUDENT";
 }) {
+  const canManage = role === "ADMIN" || role === "TEACHER";
   const { data: coursesData } = useCoursesListQuery();
   const { data: enrollments = [] } = useEnrollmentsListQuery();
   const { data: liveClasses = [] } = useLiveClassesQuery();
@@ -1024,6 +1040,27 @@ export function RoleRecordedClassesView({
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [urlInitialized, setUrlInitialized] = useState<boolean>(false);
   const [selectedRecId, setSelectedRecId] = useState<string>("");
+
+  // Create mode tab: local server upload vs YouTube link
+  const [createMode, setCreateMode] = useState<"UPLOAD" | "YOUTUBE">("UPLOAD");
+  const [uploadCourseId, setUploadCourseId] = useState<string>("");
+  const [uploadLiveClassId, setUploadLiveClassId] = useState<string>("");
+  const [uploadTitle, setUploadTitle] = useState<string>("");
+  const [uploadDurationMins, setUploadDurationMins] = useState<string>("45");
+  const [uploadStatus, setUploadStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Edit recording state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState<string>("");
+  const [editDurationMins, setEditDurationMins] = useState<string>("0");
+  const [editStatus, setEditStatus] = useState<"DRAFT" | "PUBLISHED" | "ARCHIVED">("PUBLISHED");
+  const [editYoutubeUrl, setEditYoutubeUrl] = useState<string>("");
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
   // Read ?courseId=... from URL on mount
   useEffect(() => {
@@ -1051,12 +1088,14 @@ export function RoleRecordedClassesView({
           title: c.title,
         }));
 
-  // Default to the first enrolled/assigned course if none was specified in the URL
+  // Default to ALL for Admin (full visibility) or first course for Teacher/Student
   const effectiveCourseId =
     selectedCourseId === "ALL"
       ? ""
       : selectedCourseId ||
-        (urlInitialized && courseOptions[0]?.id ? courseOptions[0].id : "");
+        (urlInitialized && role !== "ADMIN" && courseOptions[0]?.id
+          ? courseOptions[0].id
+          : "");
 
   const {
     data: allRecordings = [],
@@ -1073,7 +1112,10 @@ export function RoleRecordedClassesView({
     : allRecordings;
 
   const createRecMutation = useCreateRecordingMutation();
+  const uploadRecMutation = useUploadRecordingMutation();
+  const updateRecMutation = useUpdateRecordingMutation();
   const updateRecStatusMutation = useUpdateRecordingStatusMutation();
+  const deleteRecMutation = useDeleteRecordingMutation();
   const saveProgressMutation = useSaveWatchProgressMutation();
 
   const activeRecording =
@@ -1091,11 +1133,168 @@ export function RoleRecordedClassesView({
     },
   });
 
+  const handleFileSelect = (file: File | null) => {
+    setUploadFile(file);
+    setUploadError(null);
+    setUploadSuccess(null);
+    if (!file) return;
+
+    if (!uploadTitle.trim()) {
+      const cleaned = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+      if (cleaned.length >= 3) {
+        setUploadTitle(cleaned.slice(0, 180));
+      }
+    }
+
+    // Attempt to read video duration in browser metadata
+    try {
+      const objUrl = URL.createObjectURL(file);
+      const videoEl = document.createElement("video");
+      videoEl.preload = "metadata";
+      videoEl.onloadedmetadata = () => {
+        if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+          setUploadDurationMins(String(Math.max(1, Math.round(videoEl.duration / 60))));
+        }
+        URL.revokeObjectURL(objUrl);
+      };
+      videoEl.onerror = () => URL.revokeObjectURL(objUrl);
+      videoEl.src = objUrl;
+    } catch {
+      // ignore duration auto-detection errors
+    }
+  };
+
+  const handleLocalUploadSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setUploadError(null);
+    setUploadSuccess(null);
+
+    const targetCourseId = uploadCourseId || effectiveCourseId;
+    if (!targetCourseId) {
+      setUploadError("Please select a course before uploading.");
+      return;
+    }
+    if (uploadTitle.trim().length < 3) {
+      setUploadError("Recording title must be at least 3 characters.");
+      return;
+    }
+    if (!uploadFile) {
+      setUploadError("Please choose a video file (.webm, .mp4, .mkv, .mov, or .ogg).");
+      return;
+    }
+
+    setUploadProgress(1);
+    const durationSeconds = Math.max(0, Math.round((Number(uploadDurationMins) || 0) * 60));
+
+    uploadRecMutation.mutate(
+      {
+        file: uploadFile,
+        meta: {
+          courseId: targetCourseId,
+          liveClassId: uploadLiveClassId || null,
+          title: uploadTitle.trim(),
+          durationSeconds,
+          status: uploadStatus,
+        },
+        onProgress: (pct) => setUploadProgress(pct),
+      },
+      {
+        onSuccess: (created) => {
+          setSelectedCourseId(targetCourseId);
+          setSelectedRecId(created.id);
+          setUploadTitle("");
+          setUploadLiveClassId("");
+          setUploadFile(null);
+          setUploadProgress(0);
+          if (fileInputRef.current) fileInputRef.current.value = "";
+          setUploadSuccess("Recording uploaded and saved to server storage.");
+        },
+        onError: (err) => {
+          setUploadProgress(0);
+          setUploadError(
+            err instanceof Error ? err.message : "Failed to upload recording.",
+          );
+        },
+      },
+    );
+  };
+
+  const startEditingRecording = (rec: (typeof recordings)[number]) => {
+    setEditingId(rec.id);
+    setEditTitle(rec.title);
+    setEditDurationMins(String(Math.max(0, Math.round(rec.durationSeconds / 60))));
+    setEditStatus(
+      rec.status === "DRAFT" || rec.status === "ARCHIVED" ? rec.status : "PUBLISHED",
+    );
+    setEditYoutubeUrl(rec.provider === "YOUTUBE" ? rec.youtubeVideoId : "");
+    setActionFeedback(null);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingId) return;
+    if (editTitle.trim().length < 3) {
+      setActionFeedback("Title must be at least 3 characters.");
+      return;
+    }
+
+    const payload: {
+      title: string;
+      durationSeconds: number;
+      status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+      youtubeUrlOrId?: string;
+    } = {
+      title: editTitle.trim(),
+      durationSeconds: Math.max(0, Math.round((Number(editDurationMins) || 0) * 60)),
+      status: editStatus,
+    };
+
+    if (activeRecording?.provider === "YOUTUBE" && editYoutubeUrl.trim()) {
+      payload.youtubeUrlOrId = editYoutubeUrl.trim();
+    }
+
+    updateRecMutation.mutate(
+      { recordingId: editingId, payload },
+      {
+        onSuccess: () => {
+          setEditingId(null);
+          setActionFeedback("Recording updated.");
+        },
+        onError: (err) => {
+          setActionFeedback(
+            (err as { message?: string })?.message || "Failed to update recording.",
+          );
+        },
+      },
+    );
+  };
+
+  const handleDeleteRecording = (recId: string, recTitle: string) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Delete recording "${recTitle}"? This will also remove any uploaded file from server storage.`)
+    ) {
+      return;
+    }
+    deleteRecMutation.mutate(recId, {
+      onSuccess: () => {
+        if (selectedRecId === recId) setSelectedRecId("");
+        if (editingId === recId) setEditingId(null);
+        setActionFeedback("Recording deleted.");
+      },
+      onError: (err) => {
+        setActionFeedback(
+          (err as { message?: string })?.message || "Failed to delete recording.",
+        );
+      },
+    });
+  };
+
   return (
     <RolePanelShell
       role={role}
       operatorName={`${role} Recorded Library`}
-      operatorSubtitle="Course-Scoped Video Lectures"
+      operatorSubtitle="Course-Scoped Video Lectures & Server Recordings"
       headerTitle={
         activeCourseMeta
           ? `Recorded Videos — ${activeCourseMeta.title}`
@@ -1103,13 +1302,27 @@ export function RoleRecordedClassesView({
       }
     >
       <div className="space-y-6">
-        {/* Course Selector Filter Bar so selecting a course shows ONLY that course's recorded videos */}
+        {/* Course Selector Filter Bar */}
         {courseOptions.length > 0 && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-bold text-slate-500 mr-1">
                 Select Course:
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCourseId("ALL");
+                  setSelectedRecId("");
+                }}
+                className={`px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  !effectiveCourseId
+                    ? "bg-slate-800 text-white dark:bg-white dark:text-slate-900"
+                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                All Courses
+              </button>
               {courseOptions.map((c) => {
                 const isSelected = effectiveCourseId === c.id;
                 return (
@@ -1130,20 +1343,6 @@ export function RoleRecordedClassesView({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCourseId("ALL");
-                  setSelectedRecId("");
-                }}
-                className={`px-3 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  selectedCourseId === "ALL"
-                    ? "bg-slate-800 text-white dark:bg-white dark:text-slate-900"
-                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                All Courses
-              </button>
             </div>
 
             <span className="text-xs font-semibold text-slate-400">
@@ -1153,137 +1352,295 @@ export function RoleRecordedClassesView({
           </div>
         )}
 
-        {role === "TEACHER" && (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
-            <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-              <PlayCircle className="w-4 h-4 text-indigo-500" /> Publish YouTube
-              Class Recording
-            </h2>
-            <p className="text-xs text-slate-500 mb-4">
-              Select the target course and paste a YouTube Video ID or Watch URL
-              to publish a recorded lecture.
-            </p>
+        {/* Admin & Teacher Upload / Create Recording Panel */}
+        {canManage && (
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  {createMode === "UPLOAD" ? (
+                    <Upload className="w-4 h-4 text-emerald-500" />
+                  ) : (
+                    <PlayCircle className="w-4 h-4 text-indigo-500" />
+                  )}
+                  {createMode === "UPLOAD"
+                    ? "Upload Class Recording to Server"
+                    : "Publish YouTube Class Recording"}
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {createMode === "UPLOAD"
+                    ? "Upload Jitsi local recordings (.webm, .mp4, .mkv, .mov, .ogg — up to 500 MB) directly to server storage."
+                    : "Select the target course and paste a YouTube Video ID or Watch URL."}
+                </p>
+              </div>
 
-            <form
-              onSubmit={recForm.handleSubmit((vals) =>
-                createRecMutation.mutate(
-                  {
-                    courseId: vals.courseId,
-                    liveClassId: vals.liveClassId || null,
-                    title: vals.title,
-                    youtubeUrlOrId: vals.youtubeUrlOrId,
-                    durationSeconds: vals.durationSeconds,
-                    status: "PUBLISHED",
-                  },
-                  {
-                    onSuccess: () => {
-                      setSelectedCourseId(vals.courseId);
-                      recForm.reset({
-                        courseId: vals.courseId,
-                        title: "",
-                        youtubeUrlOrId: "",
-                        durationSeconds: 2700,
-                      });
-                    },
-                  },
-                ),
-              )}
-              className="grid grid-cols-1 md:grid-cols-4 gap-3"
-            >
-              <select
-                {...recForm.register("courseId")}
-                className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              >
-                <option value="">Select Assigned Course</option>
-                {coursesData?.items.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {c.title}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                {...recForm.register("liveClassId")}
-                className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              >
-                <option value="">Link to Live Session (Optional)</option>
-                {liveClasses.map((lc) => (
-                  <option key={lc.id} value={lc.id}>
-                    {lc.title}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                type="text"
-                placeholder="Recording Title"
-                {...recForm.register("title")}
-                className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              />
-
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="YouTube ID or Watch URL"
-                  {...recForm.register("youtubeUrlOrId")}
-                  className="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-                />
+              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-slate-50 dark:bg-slate-900">
                 <button
-                  type="submit"
-                  disabled={createRecMutation.isPending}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shrink-0 cursor-pointer"
+                  type="button"
+                  onClick={() => setCreateMode("UPLOAD")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    createMode === "UPLOAD"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300"
+                  }`}
                 >
-                  Publish
+                  <HardDrive className="w-3.5 h-3.5" /> Upload Video File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreateMode("YOUTUBE")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    createMode === "YOUTUBE"
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : "text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  <PlayCircle className="w-3.5 h-3.5" /> YouTube Link
                 </button>
               </div>
-            </form>
+            </div>
+
+            {createMode === "UPLOAD" ? (
+              <form onSubmit={handleLocalUploadSubmit} className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <select
+                    value={uploadCourseId || effectiveCourseId}
+                    onChange={(e) => setUploadCourseId(e.target.value)}
+                    className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    required
+                  >
+                    <option value="">
+                      {role === "ADMIN" ? "Select Course" : "Select Assigned Course"}
+                    </option>
+                    {courseOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.code} — {c.title}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={uploadLiveClassId}
+                    onChange={(e) => setUploadLiveClassId(e.target.value)}
+                    className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                  >
+                    <option value="">Link to Live Session (Optional)</option>
+                    {liveClasses.map((lc) => (
+                      <option key={lc.id} value={lc.id}>
+                        {lc.courseCode} — {lc.title}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="text"
+                    placeholder="Recording Title"
+                    value={uploadTitle}
+                    onChange={(e) => setUploadTitle(e.target.value)}
+                    className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    required
+                  />
+
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="Mins"
+                      value={uploadDurationMins}
+                      onChange={(e) => setUploadDurationMins(e.target.value)}
+                      className="w-20 px-2.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      title="Duration in minutes"
+                    />
+                    <select
+                      value={uploadStatus}
+                      onChange={(e) =>
+                        setUploadStatus(e.target.value as "DRAFT" | "PUBLISHED" | "ARCHIVED")
+                      }
+                      className="flex-1 px-2.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    >
+                      <option value="PUBLISHED">Published</option>
+                      <option value="DRAFT">Draft</option>
+                      <option value="ARCHIVED">Archived</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-3 flex-1 min-w-[240px]">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".webm,.mp4,.mkv,.mov,.ogg,video/webm,video/mp4,video/x-matroska,video/quicktime,video/ogg"
+                      onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
+                      className="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 hover:file:bg-slate-200 cursor-pointer"
+                    />
+                    {uploadFile && (
+                      <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                        {formatRecordingFileSize(uploadFile.size)}
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={uploadRecMutation.isPending}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shrink-0 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    {uploadRecMutation.isPending
+                      ? `Uploading ${uploadProgress}%...`
+                      : "Upload Recording"}
+                  </button>
+                </div>
+
+                {uploadRecMutation.isPending && (
+                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-150"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                )}
+
+                {uploadError && (
+                  <p className="text-xs text-rose-500 font-medium">{uploadError}</p>
+                )}
+                {uploadSuccess && (
+                  <p className="text-xs text-emerald-500 font-medium">{uploadSuccess}</p>
+                )}
+              </form>
+            ) : (
+              <form
+                onSubmit={recForm.handleSubmit((vals) =>
+                  createRecMutation.mutate(
+                    {
+                      courseId: vals.courseId,
+                      liveClassId: vals.liveClassId || null,
+                      title: vals.title,
+                      youtubeUrlOrId: vals.youtubeUrlOrId,
+                      durationSeconds: vals.durationSeconds,
+                      status: "PUBLISHED",
+                    },
+                    {
+                      onSuccess: () => {
+                        setSelectedCourseId(vals.courseId);
+                        recForm.reset({
+                          courseId: vals.courseId,
+                          title: "",
+                          youtubeUrlOrId: "",
+                          durationSeconds: 2700,
+                        });
+                      },
+                    },
+                  ),
+                )}
+                className="grid grid-cols-1 md:grid-cols-4 gap-3"
+              >
+                <select
+                  {...recForm.register("courseId")}
+                  className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                >
+                  <option value="">
+                    {role === "ADMIN" ? "Select Course" : "Select Assigned Course"}
+                  </option>
+                  {courseOptions.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} — {c.title}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  {...recForm.register("liveClassId")}
+                  className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                >
+                  <option value="">Link to Live Session (Optional)</option>
+                  {liveClasses.map((lc) => (
+                    <option key={lc.id} value={lc.id}>
+                      {lc.title}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="text"
+                  placeholder="Recording Title"
+                  {...recForm.register("title")}
+                  className="px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                />
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="YouTube ID or Watch URL"
+                    {...recForm.register("youtubeUrlOrId")}
+                    className="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                  />
+                  <button
+                    type="submit"
+                    disabled={createRecMutation.isPending}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white shrink-0 cursor-pointer"
+                  >
+                    Publish
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         )}
 
-        {/* Clean Unobstructed YouTube Player + Course-Filtered Recording Playlist */}
+        {/* Video Player + Course-Filtered Recording Playlist */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm space-y-4">
             {activeRecording ? (
               <>
                 <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
-                  <iframe
-                    key={activeRecording.id}
-                    src={`https://www.youtube.com/embed/${activeRecording.youtubeVideoId}?rel=0&modestbranding=1`}
-                    title={activeRecording.title}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allowFullScreen
-                  />
+                  {activeRecording.provider === "LOCAL_VPS" ? (
+                    <video
+                      key={activeRecording.id}
+                      src={liveLearningService.getRecordingStreamUrl(activeRecording.id)}
+                      controls
+                      controlsList={role === "STUDENT" ? "nodownload" : undefined}
+                      onContextMenu={
+                        role === "STUDENT" ? (e) => e.preventDefault() : undefined
+                      }
+                      className="w-full h-full bg-black"
+                      playsInline
+                    />
+                  ) : (
+                    <iframe
+                      key={activeRecording.id}
+                      src={`https://www.youtube.com/embed/${activeRecording.youtubeVideoId}?rel=0&modestbranding=1`}
+                      title={activeRecording.title}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allowFullScreen
+                    />
+                  )}
                 </div>
 
-                {/* Watch Progress & Bookmark Bar (No moving overlay on video screen) */}
+                {/* Watch Progress & Cohort Telemetry Bar */}
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-cyan-500">
-                        {activeRecording.courseCode} —{" "}
-                        {activeRecording.courseTitle}
+                        {activeRecording.courseCode} — {activeRecording.courseTitle}
                       </span>
                       {activeRecording.myWatchProgress && (
                         <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400 font-mono text-[11px] font-bold">
-                          Watched:{" "}
-                          {activeRecording.myWatchProgress.completionPercent}%
+                          Watched: {activeRecording.myWatchProgress.completionPercent}%
                         </span>
                       )}
                     </div>
-                    {role === "TEACHER" && activeRecording.watchAnalytics && (
+                    {canManage && activeRecording.watchAnalytics && (
                       <p className="text-[11px] text-slate-500">
                         Cohort Telemetry:{" "}
-                        {activeRecording.watchAnalytics.uniqueViewersCount}{" "}
-                        unique student viewer(s) •{" "}
-                        {activeRecording.watchAnalytics.completedViewersCount}{" "}
-                        completed •{" "}
-                        {
-                          activeRecording.watchAnalytics
-                            .averageCompletionPercent
-                        }
-                        % avg completion
+                        {activeRecording.watchAnalytics.uniqueViewersCount} unique
+                        student viewer(s) •{" "}
+                        {activeRecording.watchAnalytics.completedViewersCount} completed •{" "}
+                        {activeRecording.watchAnalytics.averageCompletionPercent}% avg
+                        completion
                       </p>
                     )}
                   </div>
@@ -1296,13 +1653,12 @@ export function RoleRecordedClassesView({
                           recordingId: activeRecording.id,
                           lastPositionSeconds: Math.min(
                             activeRecording.durationSeconds || 1800,
-                            (activeRecording.myWatchProgress
-                              ?.lastPositionSeconds || 0) + 300,
+                            (activeRecording.myWatchProgress?.lastPositionSeconds || 0) +
+                              300,
                           ),
                           watchedSeconds: Math.min(
                             activeRecording.durationSeconds || 1800,
-                            (activeRecording.myWatchProgress?.watchedSeconds ||
-                              0) + 300,
+                            (activeRecording.myWatchProgress?.watchedSeconds || 0) + 300,
                           ),
                           completed: false,
                         })
@@ -1317,10 +1673,8 @@ export function RoleRecordedClassesView({
                       onClick={() =>
                         saveProgressMutation.mutate({
                           recordingId: activeRecording.id,
-                          lastPositionSeconds:
-                            activeRecording.durationSeconds || 1800,
-                          watchedSeconds:
-                            activeRecording.durationSeconds || 1800,
+                          lastPositionSeconds: activeRecording.durationSeconds || 1800,
+                          watchedSeconds: activeRecording.durationSeconds || 1800,
                           completed: true,
                         })
                       }
@@ -1333,13 +1687,36 @@ export function RoleRecordedClassesView({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Metadata + Admin/Teacher CRUD & Download Actions */}
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 text-[11px] font-mono font-bold">
-                      {activeRecording.courseCode} • YouTube ID:{" "}
-                      {activeRecording.youtubeVideoId}
-                    </span>
-                    <h3 className="text-base font-bold mt-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 text-[11px] font-mono font-bold">
+                        {activeRecording.courseCode}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                          activeRecording.provider === "LOCAL_VPS"
+                            ? "bg-emerald-500/15 text-emerald-500"
+                            : "bg-indigo-500/15 text-indigo-400"
+                        }`}
+                      >
+                        {activeRecording.provider === "LOCAL_VPS"
+                          ? "Server Recording"
+                          : `YouTube: ${activeRecording.youtubeVideoId}`}
+                      </span>
+                      {canManage && (
+                        <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
+                          {activeRecording.status}
+                        </span>
+                      )}
+                      {activeRecording.fileSizeBytes ? (
+                        <span className="text-[11px] font-mono text-slate-400">
+                          {formatRecordingFileSize(activeRecording.fileSizeBytes)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <h3 className="text-base font-bold mt-1.5">
                       {activeRecording.title}
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -1347,24 +1724,136 @@ export function RoleRecordedClassesView({
                       {Math.round(activeRecording.durationSeconds / 60)} mins
                     </p>
                   </div>
-                  {role === "TEACHER" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateRecStatusMutation.mutate({
-                          recordingId: activeRecording.id,
-                          status:
-                            activeRecording.status === "PUBLISHED"
-                              ? "ARCHIVED"
-                              : "PUBLISHED",
-                        })
-                      }
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 cursor-pointer"
-                    >
-                      Status: {activeRecording.status} (Toggle)
-                    </button>
+
+                  {canManage && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activeRecording.provider === "LOCAL_VPS" &&
+                        activeRecording.canDownload !== false && (
+                          <a
+                            href={liveLearningService.getRecordingDownloadUrl(
+                              activeRecording.id,
+                            )}
+                            download
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-1.5"
+                          >
+                            <Download className="w-3.5 h-3.5" /> Download
+                          </a>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => startEditingRecording(activeRecording)}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updateRecStatusMutation.isPending}
+                        onClick={() =>
+                          updateRecStatusMutation.mutate({
+                            recordingId: activeRecording.id,
+                            status:
+                              activeRecording.status === "PUBLISHED"
+                                ? "ARCHIVED"
+                                : "PUBLISHED",
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        {activeRecording.status === "PUBLISHED" ? "Archive" : "Publish"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deleteRecMutation.isPending}
+                        onClick={() =>
+                          handleDeleteRecording(activeRecording.id, activeRecording.title)
+                        }
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600/15 text-rose-500 hover:bg-rose-600 hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </button>
+                    </div>
                   )}
                 </div>
+
+                {actionFeedback && (
+                  <p className="text-xs font-medium text-cyan-500">{actionFeedback}</p>
+                )}
+
+                {/* Inline Edit Form */}
+                {canManage && editingId === activeRecording.id && (
+                  <form
+                    onSubmit={handleSaveEdit}
+                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold">Edit Recording Details</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="text-slate-400 hover:text-slate-200 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Recording Title"
+                        className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                        required
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={editDurationMins}
+                        onChange={(e) => setEditDurationMins(e.target.value)}
+                        placeholder="Duration (mins)"
+                        className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                      />
+                      <select
+                        value={editStatus}
+                        onChange={(e) =>
+                          setEditStatus(
+                            e.target.value as "DRAFT" | "PUBLISHED" | "ARCHIVED",
+                          )
+                        }
+                        className="px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                      >
+                        <option value="PUBLISHED">Published</option>
+                        <option value="DRAFT">Draft</option>
+                        <option value="ARCHIVED">Archived</option>
+                      </select>
+                    </div>
+                    {activeRecording.provider === "YOUTUBE" && (
+                      <input
+                        type="text"
+                        value={editYoutubeUrl}
+                        onChange={(e) => setEditYoutubeUrl(e.target.value)}
+                        placeholder="YouTube Video ID or Watch URL"
+                        className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                      />
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={updateRecMutation.isPending}
+                        className="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white cursor-pointer disabled:opacity-50"
+                      >
+                        {updateRecMutation.isPending ? "Saving..." : "Save Changes"}
+                      </button>
+                    </div>
+                  </form>
+                )}
               </>
             ) : (
               <div className="py-16 text-center space-y-2">
@@ -1374,13 +1863,13 @@ export function RoleRecordedClassesView({
                     ? "Loading recorded classes..."
                     : activeCourseMeta
                       ? `No recorded videos uploaded for "${activeCourseMeta.title}" (${activeCourseMeta.code}) yet.`
-                      : "No recorded classes published yet for your courses."}
+                      : "No recorded classes published yet."}
                 </p>
                 {activeCourseMeta && (
                   <p className="text-xs text-slate-500">
-                    Select another course above or check back once your
-                    instructor publishes a recording for {activeCourseMeta.code}
-                    .
+                    {canManage
+                      ? `Upload a video recording or link a YouTube lecture above for ${activeCourseMeta.code}.`
+                      : `Select another course above or check back once your instructor publishes a recording for ${activeCourseMeta.code}.`}
                   </p>
                 )}
               </div>
@@ -1404,12 +1893,18 @@ export function RoleRecordedClassesView({
                 No videos in this course playlist yet.
               </p>
             ) : (
-              <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
                 {recordings.map((rec) => (
-                  <button
+                  <div
                     key={rec.id}
-                    type="button"
                     onClick={() => setSelectedRecId(rec.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        setSelectedRecId(rec.id);
+                      }
+                    }}
                     className={`w-full text-left p-3.5 rounded-xl border transition cursor-pointer ${
                       activeRecording?.id === rec.id
                         ? "border-violet-500 bg-violet-500/10"
@@ -1419,14 +1914,52 @@ export function RoleRecordedClassesView({
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span className="font-mono text-cyan-400">
                         {rec.courseCode}
+                        {rec.provider === "LOCAL_VPS" ? " • SERVER" : " • YT"}
                       </span>
-                      <span>{Math.round(rec.durationSeconds / 60)}m</span>
+                      <div className="flex items-center gap-2">
+                        {canManage && rec.status !== "PUBLISHED" && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[10px] font-bold">
+                            {rec.status}
+                          </span>
+                        )}
+                        <span>{Math.round(rec.durationSeconds / 60)}m</span>
+                      </div>
                     </div>
                     <p className="text-xs font-bold mt-1">{rec.title}</p>
-                    <p className="text-[11px] text-slate-500 truncate">
-                      {rec.courseTitle}
-                    </p>
-                  </button>
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {rec.courseTitle}
+                        {rec.fileSizeBytes
+                          ? ` • ${formatRecordingFileSize(rec.fileSizeBytes)}`
+                          : ""}
+                      </p>
+                      {canManage && (
+                        <div
+                          className="flex items-center gap-1.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {rec.provider === "LOCAL_VPS" && rec.canDownload !== false && (
+                            <a
+                              href={liveLearningService.getRecordingDownloadUrl(rec.id)}
+                              download
+                              title="Download recording"
+                              className="p-1 rounded-md text-emerald-500 hover:bg-emerald-500/15"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            title="Delete recording"
+                            onClick={() => handleDeleteRecording(rec.id, rec.title)}
+                            className="p-1 rounded-md text-rose-500 hover:bg-rose-500/15 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
@@ -1568,7 +2101,7 @@ export function TeacherAttendanceWorkspaceView() {
                 </p>
                 <p className="text-xs text-slate-300 mt-1">
                   Valid for {latestGenerated.expiryMinutes} minutes (Expires:{" "}
-                  {new Date(latestGenerated.codeExpiresAt).toLocaleTimeString()}
+                  {new Date(latestGenerated.codeExpiresAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })} IST
                   )
                 </p>
               </div>
@@ -1811,7 +2344,7 @@ export function StudentAttendanceView() {
   });
 
   const openSessions = sessions.filter(
-    (s) => s.status === "OPEN" && !s.myRecord,
+    (s) => s.status === "OPEN" && !s.isCodeExpired && !s.myRecord,
   );
   const activeOpenSessionId = selectedSessionId || openSessions[0]?.id || "";
 

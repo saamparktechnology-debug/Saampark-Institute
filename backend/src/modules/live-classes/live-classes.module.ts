@@ -130,6 +130,7 @@ export interface LiveClassDto {
 
 export interface LiveRoomJoinTicketDto {
   liveClassId: string;
+  courseId: string;
   courseTitle: string;
   courseCode: string;
   title: string;
@@ -146,6 +147,8 @@ export interface LiveRoomJoinTicketDto {
   jwtEnabled: boolean;
   expiresAt: string;
   participantId: string;
+  sessionStartedAt: string;
+  serverNow: string;
 }
 
 // ----------------------------------------------------------------------------
@@ -713,8 +716,19 @@ export class LiveClassesService {
       return p;
     });
 
+    // Anchor live classroom timer to the earliest join timestamp for this session
+    // so rejoining or refreshing never resets elapsed duration to 00:00.
+    const earliestJoin = await prisma.liveClassParticipant.findFirst({
+      where: { liveClassId: liveClass.id },
+      orderBy: { joinedAt: 'asc' },
+      select: { joinedAt: true },
+    });
+    const sessionStartedAt = (earliestJoin?.joinedAt || participant.joinedAt).toISOString();
+    const serverNow = new Date().toISOString();
+
     return {
       liveClassId: liveClass.id,
+      courseId: liveClass.courseId,
       courseTitle: liveClass.course.title,
       courseCode: liveClass.course.code,
       title: liveClass.title,
@@ -732,6 +746,8 @@ export class LiveClassesService {
       jwtEnabled: jitsiTicket.jwtEnabled,
       expiresAt,
       participantId: participant.id,
+      sessionStartedAt,
+      serverNow,
     };
   }
 

@@ -20,6 +20,7 @@ export const PANEL_SIDEBAR_NAVIGATION: Record<RolePanelType, NavSection[]> = {
         { label: 'Course Management', key: 'courses', href: '/admin/courses' },
         { label: 'Enrollment Management', key: 'enrollments', href: '/admin/enrollments' },
         { label: 'Live Class Management', key: 'live-classes', href: '/admin/live-classes' },
+        { label: 'Recorded Classes', key: 'recorded-classes', href: '/admin/recorded-classes' },
         { label: 'Payment Management', key: 'payments', href: '/admin/payments' },
         { label: 'Referral Management', key: 'referrals', href: '/admin/referrals' },
         { label: 'Wallet Management', key: 'wallets', href: '/admin/wallets' },

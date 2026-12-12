@@ -23,6 +23,7 @@ export interface LiveClassItem {
 
 export interface LiveRoomJoinTicket {
   liveClassId: string;
+  courseId?: string;
   courseTitle: string;
   courseCode?: string;
   title: string;
@@ -39,6 +40,8 @@ export interface LiveRoomJoinTicket {
   jwtEnabled?: boolean;
   expiresAt: string;
   participantId: string;
+  sessionStartedAt?: string;
+  serverNow?: string;
 }
 
 export interface LiveClassParticipantItem {
@@ -72,6 +75,10 @@ export interface ClassRecordingItem {
   provider: string;
   youtubeVideoId: string;
   safeEmbedUrl: string;
+  streamUrl?: string | null;
+  downloadUrl?: string | null;
+  fileSizeBytes?: number | null;
+  canDownload?: boolean;
   durationSeconds: number;
   status: 'DRAFT' | 'REVIEW' | 'PUBLISHED' | 'ARCHIVED';
   publishedAt: string;
@@ -115,6 +122,8 @@ export interface AttendanceSessionItem {
   startsAt: string;
   endsAt: string;
   codeExpiresAt: string;
+  serverNow?: string;
+  remainingSeconds?: number;
   isCodeExpired: boolean;
   status: 'OPEN' | 'CLOSED' | 'FINALIZED';
   myRecord: {

@@ -52,6 +52,7 @@ export class MaterialsController {
       req.query as Record<string, unknown>
     );
     res.setHeader('Content-Type', result.mimeType);
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     const disposition = result.inline ? 'inline' : 'attachment';
     res.setHeader(
       'Content-Disposition',

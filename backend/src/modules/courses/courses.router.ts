@@ -20,6 +20,7 @@ import { CoursesController } from './courses.controller';
 export const coursesRouter = Router();
 
 // Public cover image stream for <img> tags
+coursesRouter.get('/cover-pic/:fileName', CoursesController.streamCourseCover);
 coursesRouter.get('/covers/:fileName', CoursesController.streamCourseCover);
 
 coursesRouter.use(authenticate);

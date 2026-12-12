@@ -1,15 +1,15 @@
 export type MaterialCategoryType =
-  | 'NOTES'
-  | 'SYLLABUS'
-  | 'WORKSHEET'
-  | 'ASSIGNMENT_SHEET'
-  | 'QUESTION_PAPER'
-  | 'SAMPLE_PAPER'
-  | 'FORMULA_SHEET'
-  | 'REVISION_GUIDE'
-  | 'SLIDES'
-  | 'REFERENCE_BOOK'
-  | 'OTHER';
+  | 'COURSE_NOTES'
+  | 'SUBJECT_NOTES'
+  | 'STUDY_MATERIALS'
+  | 'ASSIGNMENTS'
+  | 'PYQ'
+  | 'QUESTION_PAPERS'
+  | 'EXAM_PAPERS'
+  | 'ANSWER_KEYS'
+  | 'PRACTICE_SETS'
+  | 'IMPORTANT_DOCUMENTS'
+  | 'CIRCULARS';
 
 export interface CourseMaterialDto {
   id: string;

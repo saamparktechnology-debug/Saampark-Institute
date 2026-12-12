@@ -12,6 +12,7 @@ import {
   MaterialCategoryType,
   MaterialDownloadPayloadDto,
 } from './materials.types';
+import { normalizeMaterialCategory } from './materials.validation';
 
 const storageAdapter = new LocalVpsStorageAdapter(
   env.JWT_ACCESS_SECRET,
@@ -100,7 +101,7 @@ export class MaterialsService {
       where.subjectId = rawQuery.subjectId.trim();
     }
     if (typeof rawQuery.category === 'string' && rawQuery.category.trim()) {
-      where.category = rawQuery.category.trim() as MaterialCategory;
+      where.category = normalizeMaterialCategory(rawQuery.category) as MaterialCategory;
     }
     if (rawQuery.pdfOnly === 'true' || rawQuery.pdfOnly === true) {
       where.OR = [
@@ -201,7 +202,7 @@ export class MaterialsService {
           courseId,
           lessonId: payload.lessonId || null,
           subjectId: payload.subjectId || null,
-          category: (payload.category || 'NOTES') as MaterialCategory,
+          category: normalizeMaterialCategory(payload.category) as MaterialCategory,
           title: payload.title,
           description: payload.description || null,
           fileName: ticket.sanitizedFileName,
@@ -357,6 +358,7 @@ export class MaterialsService {
       '.png': 'image/png',
       '.jpg': 'image/jpeg',
       '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
       '.mp4': 'video/mp4',
     };
     return {

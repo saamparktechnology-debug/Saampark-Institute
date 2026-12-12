@@ -244,7 +244,11 @@ export class AttendanceService {
     const now = new Date();
 
     return sessions.map((s) => {
-      const isCodeExpired = now.getTime() > s.codeExpiresAt.getTime() || s.status !== 'OPEN';
+      const remainingSeconds =
+        s.status === 'OPEN'
+          ? Math.max(0, Math.floor((s.codeExpiresAt.getTime() - now.getTime()) / 1000))
+          : 0;
+      const isCodeExpired = remainingSeconds <= 0 || s.status !== 'OPEN';
 
       if (actor.role === 'STUDENT') {
         const own = s.records[0] || null;
@@ -261,6 +265,8 @@ export class AttendanceService {
           startsAt: s.startsAt.toISOString(),
           endsAt: s.endsAt.toISOString(),
           codeExpiresAt: s.codeExpiresAt.toISOString(),
+          serverNow: now.toISOString(),
+          remainingSeconds,
           isCodeExpired,
           status: s.status,
           myRecord: own
@@ -292,6 +298,8 @@ export class AttendanceService {
         startsAt: s.startsAt.toISOString(),
         endsAt: s.endsAt.toISOString(),
         codeExpiresAt: s.codeExpiresAt.toISOString(),
+        serverNow: now.toISOString(),
+        remainingSeconds,
         isCodeExpired,
         status: s.status,
         myRecord: null,
@@ -335,6 +343,17 @@ export class AttendanceService {
     const endsAt = new Date(now.getTime() + 60 * 60 * 1000);
 
     const session = await prisma.$transaction(async (tx) => {
+      // Automatically close any older expired OPEN sessions for this course so students
+      // never accidentally submit against a stale expired session.
+      await tx.attendanceSession.updateMany({
+        where: {
+          courseId: payload.courseId,
+          status: 'OPEN',
+          codeExpiresAt: { lte: now },
+        },
+        data: { status: 'CLOSED' },
+      });
+
       const created = await tx.attendanceSession.create({
         data: {
           courseId: payload.courseId,
@@ -407,27 +426,55 @@ export class AttendanceService {
     await assertCourseAccessScope(actor, session.courseId);
 
     const now = new Date();
-    if (session.status !== 'OPEN' || now.getTime() > session.codeExpiresAt.getTime()) {
-      throw new ApiError(
-        422,
-        'ATTENDANCE_CODE_EXPIRED',
-        'This attendance session code has expired or the session is closed.'
-      );
-    }
+    const CLOCK_GRACE_MS = 30_000;
+    let targetSession = session;
 
-    const isValidCode = verifyAttendanceCodeHash(code, session.codeHash);
+    const isTargetOpenAndUnexpired =
+      targetSession.status === 'OPEN' &&
+      now.getTime() <= targetSession.codeExpiresAt.getTime() + CLOCK_GRACE_MS;
+    let isValidCode =
+      isTargetOpenAndUnexpired && verifyAttendanceCodeHash(code, targetSession.codeHash);
+
+    // If the student's browser held a stale/expired sessionId from earlier in the class,
+    // check for a newer active unexpired OPEN session for the same course matching the code.
     if (!isValidCode) {
-      throw ApiError.badRequest(
-        'Invalid 6-digit attendance code. Please check the code displayed by your instructor.',
-        'VALIDATION_ERROR'
+      const activeCourseSessions = await prisma.attendanceSession.findMany({
+        where: {
+          courseId: session.courseId,
+          status: 'OPEN',
+          codeExpiresAt: { gte: new Date(now.getTime() - CLOCK_GRACE_MS) },
+        },
+        include: { course: { select: { title: true, code: true } } },
+        orderBy: { startsAt: 'desc' },
+        take: 10,
+      });
+
+      const matchedActive = activeCourseSessions.find((s) =>
+        verifyAttendanceCodeHash(code, s.codeHash)
       );
+
+      if (matchedActive) {
+        targetSession = matchedActive;
+        isValidCode = true;
+      } else if (!isTargetOpenAndUnexpired) {
+        throw new ApiError(
+          422,
+          'ATTENDANCE_CODE_EXPIRED',
+          'This attendance session code has expired or the session is closed.'
+        );
+      } else {
+        throw ApiError.badRequest(
+          'Invalid 6-digit attendance code. Please check the code displayed by your instructor.',
+          'VALIDATION_ERROR'
+        );
+      }
     }
 
     const record = await prisma.$transaction(async (tx) => {
       const upserted = await tx.attendanceRecord.upsert({
         where: {
           attendanceSessionId_studentId: {
-            attendanceSessionId: session.id,
+            attendanceSessionId: targetSession.id,
             studentId: actor.id,
           },
         },
@@ -437,7 +484,7 @@ export class AttendanceService {
           markedAt: now,
         },
         create: {
-          attendanceSessionId: session.id,
+          attendanceSessionId: targetSession.id,
           studentId: actor.id,
           status: 'PRESENT',
           source: 'CODE',
@@ -452,8 +499,8 @@ export class AttendanceService {
           entityType: 'AttendanceRecord',
           entityId: upserted.id,
           afterDataJson: JSON.stringify({
-            attendanceSessionId: session.id,
-            courseId: session.courseId,
+            attendanceSessionId: targetSession.id,
+            courseId: targetSession.courseId,
             status: 'PRESENT',
           }),
         },
@@ -464,8 +511,8 @@ export class AttendanceService {
 
     return {
       recordId: record.id,
-      attendanceSessionId: session.id,
-      courseTitle: session.course.title,
+      attendanceSessionId: targetSession.id,
+      courseTitle: targetSession.course.title,
       status: record.status,
       source: record.source,
       markedAt: record.markedAt.toISOString(),

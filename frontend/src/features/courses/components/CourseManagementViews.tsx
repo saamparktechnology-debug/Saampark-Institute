@@ -534,7 +534,14 @@ export function AdminCoursesView() {
                       : "border-slate-200 dark:border-slate-800"
                   } flex flex-col md:flex-row md:items-center justify-between gap-4`}
                 >
-                  <div>
+                  <div className="flex items-start gap-4">
+                    <CourseCoverImage
+                      thumbnailUrl={course.thumbnailUrl}
+                      title={course.title}
+                      code={course.code}
+                      className="w-24 h-16 rounded-xl shrink-0"
+                    />
+                    <div>
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 text-[11px] font-mono font-bold">
                         {course.code}
@@ -561,12 +568,22 @@ export function AdminCoursesView() {
                             )
                             .join(", ")}
                     </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <span className="text-sm font-extrabold mr-2">
                       ₹{course.basePrice}
                     </span>
+                    <QuickChangeCoverButton
+                      isUploading={updateCoverMutation.isPending}
+                      onSelectFile={(payload) =>
+                        updateCoverMutation.mutate({
+                          courseId: course.id,
+                          ...payload,
+                        })
+                      }
+                    />
                     <button
                       type="button"
                       onClick={() => setSelectedCourseId(course.id)}

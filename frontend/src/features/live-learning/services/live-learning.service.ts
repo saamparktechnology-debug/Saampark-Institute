@@ -11,6 +11,14 @@ import {
   RecordingWatchProgressDto,
 } from '../types/live-learning.types';
 
+function getApiBaseUrl(): string {
+  return (
+    apiClient.defaults.baseURL ||
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    'http://localhost:4000/api/v1'
+  ).replace(/\/+$/, '');
+}
+
 export const liveLearningService = {
   async listLiveClasses(params?: Record<string, string | number>): Promise<LiveClassItem[]> {
     const res = await apiClient.get<ApiEnvelope<LiveClassItem[]>>('/live-classes', { params });
@@ -123,6 +131,86 @@ export const liveLearningService = {
     return res.data.data;
   },
 
+  async uploadRecording(
+    file: File,
+    meta: {
+      courseId: string;
+      liveClassId?: string | null;
+      title: string;
+      durationSeconds?: number;
+      status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    },
+    onProgress?: (percent: number) => void
+  ): Promise<ClassRecordingItem> {
+    const params = new URLSearchParams({
+      courseId: meta.courseId,
+      title: meta.title,
+      durationSeconds: String(Math.max(0, Math.floor(meta.durationSeconds ?? 0))),
+      status: meta.status || 'PUBLISHED',
+      fileName: file.name,
+    });
+    if (meta.liveClassId) {
+      params.set('liveClassId', meta.liveClassId);
+    }
+
+    const url = `${getApiBaseUrl()}/recordings/upload?${params.toString()}`;
+
+    return new Promise<ClassRecordingItem>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Content-Type', file.type || 'video/webm');
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          const pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
+          onProgress(pct);
+        }
+      };
+
+      xhr.onload = () => {
+        try {
+          const parsed = JSON.parse(xhr.responseText || '{}') as ApiEnvelope<ClassRecordingItem> & {
+            message?: string;
+          };
+          if (xhr.status >= 200 && xhr.status < 300 && parsed.data) {
+            onProgress?.(100);
+            resolve(parsed.data);
+          } else {
+            reject(
+              new Error(parsed.message || `Upload failed with HTTP status ${xhr.status}`)
+            );
+          }
+        } catch {
+          reject(new Error(`Upload failed with HTTP status ${xhr.status}`));
+        }
+      };
+
+      xhr.onerror = () => {
+        reject(new Error('Network error while uploading recording. Please try again.'));
+      };
+
+      xhr.send(file);
+    });
+  },
+
+  async updateRecording(
+    recordingId: string,
+    payload: {
+      title?: string;
+      liveClassId?: string | null;
+      durationSeconds?: number;
+      status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+      youtubeUrlOrId?: string;
+    }
+  ): Promise<ClassRecordingItem> {
+    const res = await apiClient.patch<ApiEnvelope<ClassRecordingItem>>(
+      `/recordings/${recordingId}`,
+      payload
+    );
+    return res.data.data;
+  },
+
   async updateRecordingStatus(
     recordingId: string,
     status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
@@ -132,6 +220,27 @@ export const liveLearningService = {
       { status }
     );
     return res.data.data;
+  },
+
+  async deleteRecording(recordingId: string): Promise<{
+    id: string;
+    deletedFile: boolean;
+  }> {
+    const res = await apiClient.delete<
+      ApiEnvelope<{
+        id: string;
+        deletedFile: boolean;
+      }>
+    >(`/recordings/${recordingId}`);
+    return res.data.data;
+  },
+
+  getRecordingStreamUrl(recordingId: string): string {
+    return `${getApiBaseUrl()}/recordings/${recordingId}/stream`;
+  },
+
+  getRecordingDownloadUrl(recordingId: string): string {
+    return `${getApiBaseUrl()}/recordings/${recordingId}/download`;
   },
 
   async saveWatchProgress(

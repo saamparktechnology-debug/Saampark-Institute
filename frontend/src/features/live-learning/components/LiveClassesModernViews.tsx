@@ -24,6 +24,7 @@ import {
   LiveClassItem,
   LiveRoomJoinTicket,
 } from "../types/live-learning.types";
+import { liveLearningService } from "../services/live-learning.service";
 import {
   Video,
   Calendar,
@@ -40,6 +41,8 @@ import {
   KeyRound,
   X,
   Film,
+  Download,
+  Upload,
 } from "lucide-react";
 
 declare global {
@@ -63,6 +66,7 @@ declare global {
       dispose: () => void;
       executeCommand: (command: string, ...args: unknown[]) => void;
       addEventListener?: (event: string, listener: () => void) => void;
+      getIFrame?: () => HTMLIFrameElement | null;
     };
   }
 }
@@ -123,31 +127,54 @@ export function InteractiveJitsiAndYouTubeStudioStage({
   courseId,
   onLeave,
   isLeaving,
+  fullScreenLayout = false,
 }: {
   ticket: LiveRoomJoinTicket;
   role: "ADMIN" | "TEACHER" | "STUDENT";
   courseId?: string;
   onLeave: () => void;
   isLeaving: boolean;
+  fullScreenLayout?: boolean;
 }) {
   const jitsiMountRef = useRef<HTMLDivElement | null>(null);
   const jitsiApiRef = useRef<{
     dispose: () => void;
     executeCommand: (cmd: string, ...args: unknown[]) => void;
     addEventListener?: (event: string, listener: () => void) => void;
+    getIFrame?: () => HTMLIFrameElement | null;
   } | null>(null);
   const hasAutoLeftRef = useRef(false);
+  const onLeaveRef = useRef(onLeave);
+  onLeaveRef.current = onLeave;
 
-  const primaryDomain = ticket.jitsiDomain || "meet.saampark.edu.in";
+  const effectiveCourseId = courseId || ticket.courseId;
+  const primaryDomain = ticket.jitsiDomain || "meet.saampark.com";
   const [selectedJitsiDomain, setSelectedJitsiDomain] =
     useState<string>(primaryDomain);
   const [useDirectIframeFallback, setUseDirectIframeFallback] =
     useState<boolean>(false);
   const [jitsiLoadError, setJitsiLoadError] = useState<string | null>(null);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
-  // In-room Attendance integration
-  const { data: sessions = [] } = useAttendanceSessionsQuery();
+  // Anchor elapsed class timer to backend sessionStartedAt (adjusted for client/server clock skew)
+  // so rejoining or refreshing never resets elapsed time to 00:00.
+  const clockSkewMsRef = useRef<number>(
+    ticket.serverNow ? Date.now() - new Date(ticket.serverNow).getTime() : 0,
+  );
+  const computeElapsedSeconds = () => {
+    if (!ticket.sessionStartedAt) return 0;
+    const startMs = new Date(ticket.sessionStartedAt).getTime();
+    if (Number.isNaN(startMs)) return 0;
+    const adjustedNowMs = Date.now() - clockSkewMsRef.current;
+    return Math.max(0, Math.floor((adjustedNowMs - startMs) / 1000));
+  };
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() =>
+    computeElapsedSeconds(),
+  );
+
+  // In-room Attendance integration (polls every 15s so student sees new codes automatically)
+  const { data: sessions = [] } = useAttendanceSessionsQuery(undefined, {
+    refetchInterval: 15_000,
+  });
   const generateCodeMutation = useGenerateAttendanceCodeMutation();
   const submitCodeMutation = useSubmitAttendanceCodeMutation();
   const [inRoomGeneratedCode, setInRoomGeneratedCode] = useState<string | null>(
@@ -178,24 +205,31 @@ export function InteractiveJitsiAndYouTubeStudioStage({
     jitsiRoomName,
   )}${jwtQuery}#userInfo.displayName="${encodeURIComponent(
     displayName,
-  )}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=${
-    role === "STUDENT" ? "true" : "false"
-  }`;
+  )}"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startAudioMuted=9999&interfaceConfig.DISABLE_VIDEO_BACKGROUND=true`;
 
   useEffect(() => {
     setSelectedJitsiDomain(primaryDomain);
     setUseDirectIframeFallback(false);
     setJitsiLoadError(null);
     hasAutoLeftRef.current = false;
-  }, [primaryDomain, ticket.liveClassId]);
+    clockSkewMsRef.current = ticket.serverNow
+      ? Date.now() - new Date(ticket.serverNow).getTime()
+      : 0;
+    setElapsedSeconds(computeElapsedSeconds());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryDomain, ticket.liveClassId, ticket.sessionStartedAt]);
 
   useEffect(() => {
-    const timer = window.setInterval(
-      () => setElapsedSeconds((prev) => prev + 1),
-      1000,
-    );
+    const timer = window.setInterval(() => {
+      if (ticket.sessionStartedAt) {
+        setElapsedSeconds(computeElapsedSeconds());
+      } else {
+        setElapsedSeconds((prev) => prev + 1);
+      }
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticket.sessionStartedAt]);
 
   useEffect(() => {
     if (
@@ -212,8 +246,40 @@ export function InteractiveJitsiAndYouTubeStudioStage({
     const triggerAutoLeave = () => {
       if (hasAutoLeftRef.current) return;
       hasAutoLeftRef.current = true;
-      onLeave();
+      onLeaveRef.current();
     };
+
+    const toolbarButtons =
+      role === "STUDENT"
+        ? [
+            "microphone",
+            "camera",
+            "desktop",
+            "chat",
+            "raisehand",
+            "participants-pane",
+            "tileview",
+            "whiteboard",
+            "fullscreen",
+            "settings",
+            "hangup",
+          ]
+        : [
+            "microphone",
+            "camera",
+            "desktop",
+            "chat",
+            "raisehand",
+            "participants-pane",
+            "tileview",
+            "whiteboard",
+            "localrecording",
+            "mute-everyone",
+            "security",
+            "fullscreen",
+            "settings",
+            "hangup",
+          ];
 
     const mountJitsiWidget = () => {
       if (cancelled || !jitsiMountRef.current || !window.JitsiMeetExternalAPI)
@@ -233,7 +299,7 @@ export function InteractiveJitsiAndYouTubeStudioStage({
           roomName: jitsiRoomName,
           ...(shouldAttachJwt ? { jwt: ticket.token } : {}),
           width: "100%",
-          height: 540,
+          height: fullScreenLayout ? "100%" : 580,
           parentNode: jitsiMountRef.current,
           userInfo: {
             displayName,
@@ -241,16 +307,49 @@ export function InteractiveJitsiAndYouTubeStudioStage({
           },
           configOverwrite: {
             prejoinPageEnabled: false,
-            startWithAudioMuted: role === "STUDENT",
+            prejoinConfig: { enabled: false },
+            // Ensure student & teacher microphones are unmuted and acquired on join
+            startWithAudioMuted: false,
+            startAudioMuted: 9999,
             startWithVideoMuted: role === "STUDENT",
+            disableInitialGUM: false,
+            disableAudioLevels: false,
+            enableNoAudioDetection: true,
+            enableNoisyMicDetection: true,
             disableDeepLinking: true,
+            // Collaborative Excalidraw Whiteboard & Local Browser Recording
+            whiteboard: {
+              enabled: true,
+              collabServerBaseUrl: "https://excalidraw-backend.jitsi.net",
+            },
+            localRecording: {
+              disable: role === "STUDENT",
+              notifyAllParticipants: true,
+            },
+            toolbarButtons,
           },
           interfaceConfigOverwrite: {
             SHOW_JITSI_WATERMARK: false,
             SHOW_WATERMARK_FOR_GUESTS: false,
             DEFAULT_REMOTE_DISPLAY_NAME: "Participant",
+            // Disables <canvas id="largeVideoBackground"> blur on portrait/mobile screens
+            DISABLE_VIDEO_BACKGROUND: true,
+            VIDEO_LAYOUT_FIT: "both",
           },
         });
+
+        // Explicitly grant camera/microphone/screen-share permissions on the generated iframe
+        const iframe = api.getIFrame?.();
+        if (iframe) {
+          iframe.setAttribute(
+            "allow",
+            "camera; microphone; fullscreen; display-capture; autoplay; clipboard-write",
+          );
+          iframe.style.width = "100%";
+          iframe.style.height = "100%";
+          iframe.style.border = "0";
+        }
+
         api.addEventListener?.("videoConferenceLeft", triggerAutoLeave);
         api.addEventListener?.("readyToClose", triggerAutoLeave);
         jitsiApiRef.current = api;
@@ -305,25 +404,43 @@ export function InteractiveJitsiAndYouTubeStudioStage({
     displayName,
     participantEmail,
     role,
+    fullScreenLayout,
     useDirectIframeFallback,
-    onLeave,
   ]);
 
   const formatElapsed = (sec: number) => {
-    const m = Math.floor(sec / 60)
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60)
       .toString()
       .padStart(2, "0");
     const s = (sec % 60).toString().padStart(2, "0");
-    return `${m}:${s}`;
+    return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
   };
 
-  const openSession = sessions.find(
-    (s) => s.status === "OPEN" && (!courseId || s.courseId === courseId),
+  // Strictly match an active, UNEXPIRED session (prioritizing this liveClassId)
+  const activeUnexpiredSessions = sessions.filter(
+    (s) =>
+      s.status === "OPEN" &&
+      !s.isCodeExpired &&
+      (!effectiveCourseId || s.courseId === effectiveCourseId),
   );
+  const openSession =
+    activeUnexpiredSessions.find((s) => s.liveClassId === ticket.liveClassId) ||
+    activeUnexpiredSessions[0];
+
+  const stageHeightClass = fullScreenLayout
+    ? "flex-1 min-h-[70vh]"
+    : "h-[580px]";
 
   return (
-    <div className="rounded-2xl border border-emerald-500/50 bg-slate-950 text-white p-4 sm:p-5 shadow-xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+    <div
+      className={
+        fullScreenLayout
+          ? "flex flex-col h-screen w-screen bg-slate-950 text-white p-3 sm:p-4 gap-3 overflow-hidden"
+          : "rounded-2xl border border-emerald-500/50 bg-slate-950 text-white p-4 sm:p-5 shadow-xl space-y-4"
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-2.5 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-600 text-white flex items-center gap-1.5">
             <Radio className="w-3.5 h-3.5" /> LIVE ·{" "}
@@ -345,12 +462,12 @@ export function InteractiveJitsiAndYouTubeStudioStage({
         <div className="flex flex-wrap items-center gap-2">
           {ticket.provider !== "YOUTUBE_LIVE" && (
             <a
-              href={`https://${selectedJitsiDomain}/${encodeURIComponent(jitsiRoomName)}${jwtQuery}`}
+              href={`https://${selectedJitsiDomain}/${encodeURIComponent(jitsiRoomName)}${jwtQuery}#config.startWithAudioMuted=false&interfaceConfig.DISABLE_VIDEO_BACKGROUND=true`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 inline-flex items-center gap-1.5"
             >
-              <ExternalLink className="w-3.5 h-3.5" /> Open Fullscreen
+              <ExternalLink className="w-3.5 h-3.5" /> Direct Room Link
             </a>
           )}
           <button
@@ -366,7 +483,7 @@ export function InteractiveJitsiAndYouTubeStudioStage({
                 }
                 jitsiApiRef.current = null;
               }
-              onLeave();
+              onLeaveRef.current();
             }}
             className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white inline-flex items-center gap-1.5 cursor-pointer"
           >
@@ -377,7 +494,7 @@ export function InteractiveJitsiAndYouTubeStudioStage({
       </div>
 
       {jitsiLoadError && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2 shrink-0">
           <span>{jitsiLoadError} Switched to direct embed fallback.</span>
           {role !== "STUDENT" && (
             <button
@@ -394,12 +511,14 @@ export function InteractiveJitsiAndYouTubeStudioStage({
         </div>
       )}
 
-      <div className="w-full overflow-hidden rounded-xl border border-slate-800 bg-black">
+      <div
+        className={`w-full overflow-hidden rounded-xl border border-slate-800 bg-black ${stageHeightClass}`}
+      >
         {ticket.provider === "YOUTUBE_LIVE" && ticket.youtubeEmbedUrl ? (
           <iframe
             src={ticket.youtubeEmbedUrl}
             title={ticket.title}
-            className="w-full h-[540px] border-0"
+            className="w-full h-full border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
             allowFullScreen
           />
@@ -407,17 +526,17 @@ export function InteractiveJitsiAndYouTubeStudioStage({
           <iframe
             src={directJitsiEmbedUrl}
             title={ticket.title}
-            className="w-full h-[540px] border-0"
+            className="w-full h-full border-0"
             allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
             allowFullScreen
           />
         ) : (
-          <div ref={jitsiMountRef} className="w-full min-h-[540px]" />
+          <div ref={jitsiMountRef} className="w-full h-full" />
         )}
       </div>
 
       {/* In-Room Attendance Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 border border-slate-800 px-4 py-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 border border-slate-800 px-4 py-2.5 text-xs shrink-0">
         <div className="flex items-center gap-2 text-slate-300">
           <KeyRound className="w-4 h-4 text-cyan-400" />
           <span className="font-semibold">In-Room Attendance</span>
@@ -430,45 +549,51 @@ export function InteractiveJitsiAndYouTubeStudioStage({
 
         {role === "STUDENT" ? (
           openSession ? (
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                maxLength={6}
-                placeholder="6-digit code"
-                value={inRoomCodeInput}
-                onChange={(e) =>
-                  setInRoomCodeInput(
-                    e.target.value.replace(/\D/g, "").slice(0, 6),
-                  )
-                }
-                className="w-28 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white font-mono"
-              />
-              <button
-                type="button"
-                disabled={
-                  inRoomCodeInput.length !== 6 || submitCodeMutation.isPending
-                }
-                onClick={async () => {
-                  try {
-                    await submitCodeMutation.mutateAsync({
-                      sessionId: openSession.id,
-                      code: inRoomCodeInput,
-                    });
-                    setInRoomAttendanceMsg("Attendance marked.");
-                    setInRoomCodeInput("");
-                  } catch (err: unknown) {
-                    setInRoomAttendanceMsg(
-                      err instanceof Error
-                        ? err.message
-                        : "Invalid or expired code.",
-                    );
+            openSession.myRecord ? (
+              <span className="text-emerald-400 font-semibold">
+                Marked {openSession.myRecord.status}
+              </span>
+            ) : (
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={6}
+                  placeholder="6-digit code"
+                  value={inRoomCodeInput}
+                  onChange={(e) =>
+                    setInRoomCodeInput(
+                      e.target.value.replace(/\D/g, "").slice(0, 6),
+                    )
                   }
-                }}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-50 cursor-pointer"
-              >
-                Mark Present
-              </button>
-            </div>
+                  className="w-28 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-white font-mono"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    inRoomCodeInput.length !== 6 || submitCodeMutation.isPending
+                  }
+                  onClick={async () => {
+                    try {
+                      await submitCodeMutation.mutateAsync({
+                        sessionId: openSession.id,
+                        code: inRoomCodeInput,
+                      });
+                      setInRoomAttendanceMsg("Attendance marked.");
+                      setInRoomCodeInput("");
+                    } catch (err: unknown) {
+                      setInRoomAttendanceMsg(
+                        err instanceof Error
+                          ? err.message
+                          : "Invalid or expired code.",
+                      );
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  Mark Present
+                </button>
+              </div>
+            )
           ) : (
             <span className="text-slate-400">
               No active attendance code right now.
@@ -483,17 +608,27 @@ export function InteractiveJitsiAndYouTubeStudioStage({
             )}
             <button
               type="button"
-              disabled={!courseId || generateCodeMutation.isPending}
+              disabled={!effectiveCourseId || generateCodeMutation.isPending}
               onClick={async () => {
-                if (!courseId) return;
+                if (!effectiveCourseId) return;
                 try {
                   const res = await generateCodeMutation.mutateAsync({
-                    courseId,
+                    courseId: effectiveCourseId,
                     liveClassId: ticket.liveClassId,
                     expiryMinutes: 15,
                   });
                   setInRoomGeneratedCode(res.generatedCode);
-                  setInRoomAttendanceMsg("Code active for 15 minutes.");
+                  const expIst = new Date(res.codeExpiresAt).toLocaleTimeString(
+                    "en-IN",
+                    {
+                      timeZone: "Asia/Kolkata",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    },
+                  );
+                  setInRoomAttendanceMsg(
+                    `Code active until ${expIst} IST (15 min).`,
+                  );
                 } catch {
                   setInRoomAttendanceMsg("Could not generate attendance code.");
                 }
@@ -602,6 +737,15 @@ export function RoleLiveClassesView({
 
   const handleJoin = async (lc: LiveClassItem) => {
     setFeedback(null);
+    // Open the live classroom in a dedicated browser tab so switching tabs/pages
+    // in the main LMS dashboard never disconnects the user from the live class.
+    const roomUrl = `/live-room/${encodeURIComponent(lc.id)}?role=${encodeURIComponent(role)}&courseId=${encodeURIComponent(lc.courseId)}`;
+    const popup = window.open(roomUrl, "_blank", "noopener");
+    if (popup) {
+      setFeedback("Live classroom opened in a new tab.");
+      return;
+    }
+    // Fallback to inline classroom only if browser popup blocker prevented opening a new tab
     try {
       const ticket = await joinMutation.mutateAsync(lc.id);
       setActiveTicket(ticket);
@@ -1105,6 +1249,21 @@ export function RoleLiveClassesView({
               </form>
             ) : teacherTab === "recordings" ? (
               <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-slate-500">
+                    Manage uploaded server recordings and YouTube lectures.
+                  </p>
+                  <a
+                    href={
+                      role === "ADMIN"
+                        ? "/admin/recorded-classes"
+                        : "/teacher/recorded-classes"
+                    }
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5" /> Upload / Manage All
+                  </a>
+                </div>
                 {recordings.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
                     No recordings linked yet.
@@ -1122,17 +1281,33 @@ export function RoleLiveClassesView({
                             {rec.title}
                           </div>
                           <div className="text-xs text-slate-500">
-                            {rec.courseCode} · {rec.status} ·{" "}
-                            {Math.round(rec.durationSeconds / 60)} min
+                            {rec.courseCode} ·{" "}
+                            {rec.provider === "LOCAL_VPS" ? "Server" : "YouTube"} ·{" "}
+                            {rec.status} · {Math.round(rec.durationSeconds / 60)} min
                           </div>
                         </div>
                       </div>
-                      <a
-                        href="/teacher/recorded-classes"
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 inline-flex items-center gap-1"
-                      >
-                        <PlayCircle className="w-3.5 h-3.5" /> Manage
-                      </a>
+                      <div className="flex items-center gap-2">
+                        {rec.provider === "LOCAL_VPS" && rec.canDownload !== false && (
+                          <a
+                            href={liveLearningService.getRecordingDownloadUrl(rec.id)}
+                            download
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600 hover:text-white inline-flex items-center gap-1 transition"
+                          >
+                            <Download className="w-3.5 h-3.5" /> Download
+                          </a>
+                        )}
+                        <a
+                          href={
+                            role === "ADMIN"
+                              ? "/admin/recorded-classes"
+                              : "/teacher/recorded-classes"
+                          }
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 inline-flex items-center gap-1"
+                        >
+                          <PlayCircle className="w-3.5 h-3.5" /> Manage
+                        </a>
+                      </div>
                     </div>
                   ))
                 )}

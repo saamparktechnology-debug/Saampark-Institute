@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon, Upload, X } from 'lucide-react';
 
 export interface CourseCoverUploadPayload {
@@ -14,7 +14,7 @@ export function resolveCourseCoverUrl(thumbnailUrl?: string | null): string | nu
   if (thumbnailUrl.startsWith('http://') || thumbnailUrl.startsWith('https://') || thumbnailUrl.startsWith('data:')) {
     return thumbnailUrl;
   }
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1').replace(
+  const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1').replace(
     /\/api\/v1\/?$/,
     ''
   );
@@ -33,6 +33,9 @@ export function CourseCoverImage({
   className?: string;
 }) {
   const [imgError, setImgError] = useState(false);
+  useEffect(() => {
+    setImgError(false);
+  }, [thumbnailUrl]);
   const src = resolveCourseCoverUrl(thumbnailUrl);
 
   if (src && !imgError) {
