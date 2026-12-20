@@ -12,10 +12,10 @@ function DedicatedLiveClassroomContent() {
   const searchParams = useSearchParams();
   const liveClassId = String(params?.liveClassId || "");
 
-  const rawRole = (searchParams.get("role") || "STUDENT").toUpperCase();
+  const rawRole = (searchParams?.get("role") || "STUDENT").toUpperCase();
   const role: "ADMIN" | "TEACHER" | "STUDENT" =
     rawRole === "ADMIN" || rawRole === "TEACHER" ? rawRole : "STUDENT";
-  const queryCourseId = searchParams.get("courseId") || undefined;
+  const queryCourseId = searchParams?.get("courseId") || undefined;
 
   const [ticket, setTicket] = useState<LiveRoomJoinTicket | null>(null);
   const [loading, setLoading] = useState(true);

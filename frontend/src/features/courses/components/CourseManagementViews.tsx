@@ -580,7 +580,7 @@ export function AdminCoursesView() {
                       onSelectFile={(payload) =>
                         updateCoverMutation.mutate({
                           courseId: course.id,
-                          ...payload,
+                          payload,
                         })
                       }
                     />
