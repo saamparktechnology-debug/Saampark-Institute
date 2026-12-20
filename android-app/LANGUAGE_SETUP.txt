@@ -1,0 +1,21 @@
+Saampark Student multilingual foundation
+
+Included:
+- Bengali (bn), English (en), Hindi (hi)
+- Language preference persisted using existing flutter_secure_storage
+- Settings screen language dropdown
+- App locale updates immediately when changed
+- Flutter Material/Widgets/Cupertino localization delegates
+
+Important:
+This is the localization foundation and language settings integration. Existing screen text across all feature/auth/dashboard widgets still needs to be migrated to context.tr('translation_key') and added to AppLocalizations dictionary. Dynamic text returned by the backend needs translated server content or an explicit translation service; a local dictionary cannot translate arbitrary sentences.
+
+Install:
+1. Back up your existing lib folder.
+2. Replace project lib with this archive's lib folder.
+3. Replace pubspec.yaml with included pubspec.yaml (or merge flutter_localizations dependency).
+4. Run flutter pub get
+5. Run flutter analyze
+6. Open Settings > Language and choose Bengali, English or Hindi.
+
+No Flutter SDK is available in this environment, so analyze/build has not been run.
