@@ -367,14 +367,8 @@ export function RolePanelShell({
         </div>
       </aside>
 
-      {/* Main Content Area (Locked Header + Independent Scrollable Body on Desktop, iOS App-Spring on Mobile) */}
-      <div
-        className={`flex-1 flex flex-col min-w-0 lg:h-[100dvh] lg:overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] origin-right ${
-          mobileMenuOpen
-            ? "scale-[0.94] translate-x-3 rounded-2xl overflow-hidden shadow-2xl lg:scale-100 lg:translate-x-0 lg:rounded-none lg:shadow-none"
-            : "scale-100 translate-x-0"
-        }`}
-      >
+      {/* Main Content Area (Locked Header + Independent Scrollable Body on Desktop) */}
+      <div className="flex-1 flex flex-col min-w-0 lg:h-[100dvh] lg:overflow-hidden">
         <header
           style={{
             backgroundColor: isDark
@@ -676,10 +670,7 @@ export function RolePanelShell({
           </div>
         </header>
 
-        <main
-          key={pathname}
-          className="flex-1 w-full min-w-0 p-3.5 sm:p-6 lg:overflow-y-auto overflow-x-clip animate-page-spring"
-        >
+        <main className="flex-1 w-full min-w-0 p-3.5 sm:p-6 lg:overflow-y-auto overflow-x-clip">
           {children}
         </main>
       </div>
