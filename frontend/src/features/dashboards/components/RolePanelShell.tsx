@@ -365,6 +365,11 @@ export function RolePanelShell({
             >
               <Menu className="w-4 h-4" />
             </button>
+            <img
+              src="/images/saampark-logo.png"
+              alt="Saampark Institute"
+              className="h-7 w-7 object-contain shrink-0 dark:drop-shadow-[0_0_6px_rgba(255,255,255,0.55)]"
+            />
             <h1 className="text-sm sm:text-lg font-bold tracking-tight truncate">
               {cleanHeaderTitle}
             </h1>

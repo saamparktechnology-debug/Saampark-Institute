@@ -250,11 +250,11 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
       />
       <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 px-3 py-1.5 rounded-2xl liquid-glass">
-          <div
-            className={`h-9 w-9 rounded-xl bg-gradient-to-br ${meta.accentGradient} flex items-center justify-center text-white font-bold shadow-lg btn-3d shrink-0`}
-          >
-            SI
-          </div>
+          <img
+            src="/images/saampark-logo.png"
+            alt="Saampark Institute"
+            className="h-9 w-9 object-contain shrink-0 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.65)]"
+          />
           <div>
             <span className="font-bold tracking-tight text-sm sm:text-base text-slate-900 dark:text-white block leading-tight">
               Saampark Institute LMS

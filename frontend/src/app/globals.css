@@ -241,6 +241,21 @@ html[data-theme="dark"] .liquid-glass::before {
   );
 }
 
+.liquid-glass-interactive {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease, border-color 0.22s ease;
+}
+
+.liquid-glass-interactive:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.06);
+  border-color: rgba(255, 255, 255, 0.95);
+}
+
+html.dark .liquid-glass-interactive:hover,
+html[data-theme="dark"] .liquid-glass-interactive:hover {
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
 /* ==========================================================================
    Deterministic Light Mode Surface, Border & Typography Overrides
    Ensures all cards, inputs, tables, and inner panels switch cleanly in both

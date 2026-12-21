@@ -6,6 +6,10 @@ export const metadata: Metadata = {
   title: 'Saampark Institute Private Limited — LMS',
   description:
     'Saampark Institute Private Limited Learning Management System for Students, Teachers, Administrators, and Support.',
+  icons: {
+    icon: '/favicon.ico',
+    apple: '/images/saampark-logo.png',
+  },
 };
 
 const themeInitScript = `

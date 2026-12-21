@@ -2323,9 +2323,11 @@ export function PublicCertificateVerificationPortal({
     >
       <header className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center text-white font-extrabold shadow-lg btn-3d shrink-0">
-            SI
-          </div>
+          <img
+            src="/images/saampark-logo.png"
+            alt="Saampark Institute"
+            className="h-10 w-10 object-contain shrink-0 dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.65)]"
+          />
           <div>
             <span className="font-bold tracking-tight text-base sm:text-lg">
               Saampark Institute Private Limited
