@@ -351,27 +351,55 @@ export function SvgStackedAreaChart({
 
   return (
     <div className="space-y-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-hidden">
-        <polygon points={poly3} fill={seriesMeta[2].color} fillOpacity="0.35" />
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-hidden">
+        {[0.25, 0.5, 0.75, 1].map((ratio) => {
+          const y = height - padY - ratio * (height - padY * 2);
+          return (
+            <g key={ratio}>
+              <line
+                x1={padX}
+                y1={y}
+                x2={width - padX}
+                y2={y}
+                stroke={isDark ? '#1E293B' : '#E2E8F0'}
+                strokeDasharray="4 4"
+              />
+              <text
+                x={2}
+                y={y + 3}
+                fill={isDark ? '#94A3B8' : '#64748B'}
+                className="text-[8px] font-mono"
+              >
+                {Math.round(maxTotal * ratio).toLocaleString('en-IN')}
+              </text>
+            </g>
+          );
+        })}
+
+        <polygon points={poly3} fill={seriesMeta[2].color} fillOpacity="0.28" />
         <polyline fill="none" stroke={seriesMeta[2].color} strokeWidth="2" points={topPts} />
 
-        <polygon points={poly2} fill={seriesMeta[1].color} fillOpacity="0.45" />
+        <polygon points={poly2} fill={seriesMeta[1].color} fillOpacity="0.38" />
         <polyline fill="none" stroke={seriesMeta[1].color} strokeWidth="2" points={midPts} />
 
-        <polygon points={poly1} fill={seriesMeta[0].color} fillOpacity="0.6" />
+        <polygon points={poly1} fill={seriesMeta[0].color} fillOpacity="0.52" />
         <polyline fill="none" stroke={seriesMeta[0].color} strokeWidth="2.5" points={lowPts} />
 
         {safeData.map((d, i) => (
-          <text
-            key={`${d.label}-${i}`}
-            x={getX(i)}
-            y={height - 5}
-            textAnchor="middle"
-            fill={isDark ? '#94A3B8' : '#64748B'}
-            className="text-[9px]"
-          >
-            {formatShortLabel(d.label, 12)}
-          </text>
+          <g key={`${d.label}-${i}`}>
+            <circle cx={getX(i)} cy={getY(d.s1)} r="3.5" fill={seriesMeta[0].color}>
+              <title>{`${d.label} • ${seriesMeta[0].label}: ${d.s1.toLocaleString('en-IN')}`}</title>
+            </circle>
+            <text
+              x={getX(i)}
+              y={height - 5}
+              textAnchor="middle"
+              fill={isDark ? '#94A3B8' : '#64748B'}
+              className="text-[9px]"
+            >
+              {formatShortLabel(d.label, 12)}
+            </text>
+          </g>
         ))}
       </svg>
 
@@ -422,17 +450,17 @@ export function SvgColumnChart({
           >
             <span
               style={{ color: isDark ? '#E2E8F0' : '#0F172A' }}
-              className="text-[10px] font-mono font-bold"
+              className="text-[10px] font-mono font-bold whitespace-nowrap"
             >
-              {item.value}
+              {item.value.toLocaleString('en-IN')}
               {unitSuffix}
             </span>
             <div
               style={{
                 height: `${heightPct}%`,
-                backgroundColor: item.color || '#06B6D4',
+                background: `linear-gradient(180deg, ${item.color || '#06B6D4'} 0%, ${item.color || '#06B6D4'}CC 100%)`,
               }}
-              className="w-full max-w-[42px] rounded-t-xl shadow-sm transition-all duration-300 hover:opacity-90"
+              className="w-full max-w-[44px] rounded-t-xl shadow-md transition-all duration-300 hover:-translate-y-0.5 hover:brightness-110"
             />
             <span
               style={{ color: isDark ? '#94A3B8' : '#64748B' }}
@@ -640,7 +668,7 @@ export function SvgPieChart({ data }: { data: ChartLabelValue[] }) {
 
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-      <svg viewBox="0 0 160 160" className="w-36 h-36 shrink-0">
+      <svg viewBox="0 0 160 160" className="w-36 h-36 shrink-0 drop-shadow-md">
         {rawTotal <= 0 ? (
           <>
             <circle
@@ -743,7 +771,7 @@ export function SvgDonutChart({
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
       <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
-        <svg viewBox="0 0 140 140" className="w-36 h-36 -rotate-90">
+        <svg viewBox="0 0 140 140" className="w-36 h-36 -rotate-90 drop-shadow-md">
           <circle
             cx="70"
             cy="70"
@@ -1012,35 +1040,44 @@ export function SvgSunburstChart({
         <circle
           cx="90"
           cy="90"
-          r="20"
+          r="21"
           fill={isDark ? '#111827' : '#FFFFFF'}
         />
         <text
           x="90"
-          y="93"
+          y="87"
           textAnchor="middle"
           fill={isDark ? '#94A3B8' : '#64748B'}
-          className="text-[8px] font-bold uppercase"
+          className="text-[7px] font-bold uppercase tracking-wider"
         >
-          SUNBURST
+          TOTAL
+        </text>
+        <text
+          x="90"
+          y="97"
+          textAnchor="middle"
+          fill={isDark ? '#F8FAFC' : '#0F172A'}
+          className="text-[8px] font-mono font-extrabold"
+        >
+          {total >= 1000 ? `${Math.round(total / 1000)}K` : total}
         </text>
       </svg>
 
-      <div className="flex-1 space-y-2 w-full text-xs">
+      <div className="flex-1 min-w-0 space-y-2 w-full text-xs">
         {nodes.map((n) => (
           <div key={n.label} className="space-y-1">
             <div
               style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
-              className="flex items-center justify-between font-bold"
+              className="flex items-center justify-between gap-3 font-bold"
             >
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2 min-w-0">
                 <span
                   style={{ backgroundColor: n.color }}
-                  className="w-2.5 h-2.5 rounded-full inline-block"
+                  className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
                 />
-                <span>{n.label}</span>
+                <span className="truncate">{n.label}</span>
               </span>
-              <span className="font-mono">{n.value.toLocaleString('en-IN')}</span>
+              <span className="font-mono whitespace-nowrap shrink-0">{n.value.toLocaleString('en-IN')}</span>
             </div>
             {n.children && (
               <div
@@ -1049,7 +1086,7 @@ export function SvgSunburstChart({
               >
                 {n.children.map((ch) => (
                   <span key={ch.label}>
-                    • {ch.label}: <strong className="font-mono">{ch.value}</strong>
+                    • {ch.label}: <strong className="font-mono">{ch.value.toLocaleString('en-IN')}</strong>
                   </span>
                 ))}
               </div>

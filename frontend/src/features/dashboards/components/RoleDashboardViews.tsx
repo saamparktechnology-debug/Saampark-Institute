@@ -260,8 +260,10 @@ export function AdminDashboardView() {
                     { label: 'Net Treasury', value: 4500, color: '#10B981' },
                   ]
                 }
-                centerTitle="TREASURY"
-                centerValue={`₹${data.kpis.revenueTodayInr}`}
+                centerTitle="NET TREASURY"
+                centerValue={`₹${Number(
+                  charts?.financialTreasurySplit?.[0]?.value ?? data.kpis.revenueTodayInr
+                ).toLocaleString('en-IN')}`}
               />
             </ChartCardShell>
 
