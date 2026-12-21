@@ -20,6 +20,8 @@ import {
   KeyRound,
   CheckCircle2,
   Smartphone,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { RolePanelType } from '../types/auth.types';
 import { ROLE_PORTAL_CONFIG } from '../auth.constant';
@@ -31,6 +33,7 @@ import {
   useStudentRegisterMutation,
 } from '../hooks/auth.hook';
 import { useTheme } from '@/providers/AppProviders';
+import { OutlinedField } from '@/components/ui/OutlinedField';
 
 const loginFormSchema = z.object({
   email: z.string().trim().email('Please enter a valid institutional email'),
@@ -70,6 +73,9 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
   const [otpStatusBanner, setOtpStatusBanner] = useState<string | null>(null);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [referralInviteBanner, setReferralInviteBanner] = useState<string | null>(null);
+  const [showLoginPassword, setShowLoginPassword] = useState<boolean>(false);
+  const [showResetPassword, setShowResetPassword] = useState<boolean>(false);
+  const [showSignupPassword, setShowSignupPassword] = useState<boolean>(false);
 
   const isDark = theme === 'dark';
 
@@ -208,22 +214,53 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
   return (
     <div
       style={{
-        backgroundColor: isDark ? '#090D16' : '#F1F5F9',
+        backgroundColor: isDark ? '#090D16' : '#E2E8F0',
         color: isDark ? '#F8FAFC' : '#0F172A',
       }}
-      className="min-h-screen flex flex-col justify-between argon-shell-bg transition-colors duration-300 p-6"
+      className="relative min-h-screen flex flex-col justify-between transition-colors duration-300 p-5 sm:p-6 overflow-hidden"
     >
-      <header className="max-w-6xl w-full mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      {/* Animated Background Image Layer */}
+      <div
+        aria-hidden="true"
+        style={{
+          backgroundImage: "url('/images/login-bg.jpg')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+        className="pointer-events-none fixed inset-0 animate-bg-drift"
+      />
+      {/* Animated Liquid Aurora Orbs */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-violet-500/25 blur-3xl animate-aurora-float"
+      />
+      <div
+        aria-hidden="true"
+        style={{ animationDelay: '-7s' }}
+        className="pointer-events-none fixed -bottom-24 -right-24 w-96 h-96 rounded-full bg-cyan-400/25 blur-3xl animate-aurora-float"
+      />
+      {/* Contrast-balancing Scrim (keeps animated bg vivid in both Light and Dark modes) */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 transition-colors duration-300 ${
+          isDark
+            ? 'bg-gradient-to-br from-[#060913]/62 via-[#0B1120]/38 to-[#060913]/68'
+            : 'bg-gradient-to-br from-sky-100/20 via-white/10 to-violet-100/20'
+        }`}
+      />
+      <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 px-3 py-1.5 rounded-2xl liquid-glass">
           <div
-            className={`h-10 w-10 rounded-xl bg-gradient-to-br ${meta.accentGradient} flex items-center justify-center text-white font-bold shadow-lg`}
+            className={`h-9 w-9 rounded-xl bg-gradient-to-br ${meta.accentGradient} flex items-center justify-center text-white font-bold shadow-lg btn-3d shrink-0`}
           >
-            GA
+            SI
           </div>
           <div>
-            <span className="font-bold tracking-tight text-lg">Saampark Institute LMS</span>
-            <span className="block text-xs text-slate-500 dark:text-slate-400">
-              Single-Institute Modular Learning Platform
+            <span className="font-bold tracking-tight text-sm sm:text-base text-slate-900 dark:text-white block leading-tight">
+              Saampark Institute LMS
+            </span>
+            <span className="block text-[11px] font-medium text-slate-800 dark:text-slate-200">
+              Online Learning &amp; Academic Portal
             </span>
           </div>
         </div>
@@ -279,14 +316,12 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
         </div>
       </header>
 
-      <main className="my-auto max-w-md w-full mx-auto py-6">
+      <main className="relative z-10 my-auto max-w-md w-full mx-auto py-6">
         <div
           style={{
-            backgroundColor: isDark ? '#111827' : '#FFFFFF',
-            borderColor: isDark ? '#1E293B' : '#E2E8F0',
             color: isDark ? '#F8FAFC' : '#0F172A',
           }}
-          className="rounded-2xl border backdrop-blur-xl shadow-2xl p-8 transition-colors duration-300"
+          className="rounded-3xl liquid-glass p-7 sm:p-8 transition-all duration-300"
         >
           <div
             style={{
@@ -299,8 +334,8 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
             {meta.badgeLabel}
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight mb-2">{meta.portalTitle}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">{meta.portalSubtitle}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2">{meta.portalTitle}</h1>
+          <p className="text-sm font-medium text-slate-800 dark:text-slate-200 mb-5">{meta.portalSubtitle}</p>
 
           {/* Top Mode Switcher: Password Login / Student Sign Up / Forgot Password & OTP Login */}
           <div
@@ -371,33 +406,56 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
           {authTab === 'LOGIN' && (
             <form onSubmit={handleSubmit(onSubmitLogin)} className="space-y-4" noValidate>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Institutional Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <OutlinedField
+                  label="Email"
+                  icon={<Mail className="w-4 h-4" />}
+                  accentColor="violet"
+                >
                   <input
                     type="email"
                     {...register('email')}
-                    style={{
-                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
-                      color: isDark ? '#F8FAFC' : '#0F172A',
-                    }}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm border focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    className="outlined-input"
                     placeholder={meta.demoEmail}
                   />
-                </div>
+                </OutlinedField>
                 {errors.email && (
                   <p className="text-xs text-rose-500 mt-1">{errors.email.message}</p>
                 )}
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Password
-                  </label>
+                <OutlinedField
+                  label="Password"
+                  icon={<Lock className="w-4 h-4" />}
+                  accentColor="violet"
+                  rightElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginPassword((prev) => !prev)}
+                      aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition"
+                    >
+                      {showLoginPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  }
+                >
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    {...register('password')}
+                    className="outlined-input"
+                    placeholder="••••••••••••"
+                  />
+                </OutlinedField>
+                <div className="flex items-center justify-between mt-1.5">
+                  <div>
+                    {errors.password && (
+                      <p className="text-xs text-rose-500">{errors.password.message}</p>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -406,38 +464,12 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
                       setOtpMode('PASSWORD_RESET');
                       setAuthTab('FORGOT_OR_OTP');
                     }}
-                    className="text-xs font-semibold text-cyan-500 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-cyan-700 dark:text-cyan-400 hover:underline cursor-pointer"
                   >
                     Forgot Password / Login via OTP?
                   </button>
                 </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                  <input
-                    type="password"
-                    {...register('password')}
-                    style={{
-                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
-                      color: isDark ? '#F8FAFC' : '#0F172A',
-                    }}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm border focus:outline-none focus:ring-2 focus:ring-violet-500"
-                    placeholder="••••••••••••"
-                  />
-                </div>
-                {errors.password && (
-                  <p className="text-xs text-rose-500 mt-1">{errors.password.message}</p>
-                )}
               </div>
-
-              {rolePanel === 'STUDENT' && (
-                <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 flex items-center gap-2">
-                  <Smartphone className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span>
-                    Anti-Piracy Guard: Maximum <strong>2 active device sessions</strong> (1 Web + 1 Mobile) allowed per student.
-                  </span>
-                </div>
-              )}
 
               <button
                 type="submit"
@@ -479,28 +511,30 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
                 </button>
               </div>
 
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Registered Email Address
-                </label>
-                <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+                <OutlinedField
+                  label="Registered Email"
+                  icon={<Mail className="w-3.5 h-3.5" />}
+                  accentColor="cyan"
+                  className="flex-1"
+                >
                   <input
                     type="email"
                     required
                     value={otpEmail}
                     onChange={(e) => setOtpEmail(e.target.value)}
                     placeholder={meta.demoEmail}
-                    className="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    className="outlined-input text-xs"
                   />
-                  <button
-                    type="button"
-                    disabled={!otpEmail.trim() || requestOtpMutation.isPending}
-                    onClick={handleRequestOtp}
-                    className="px-3 py-2 rounded-xl font-bold bg-cyan-600 text-white shrink-0 cursor-pointer"
-                  >
-                    {requestOtpMutation.isPending ? 'Sending...' : 'Send 6-Digit OTP'}
-                  </button>
-                </div>
+                </OutlinedField>
+                <button
+                  type="button"
+                  disabled={!otpEmail.trim() || requestOtpMutation.isPending}
+                  onClick={handleRequestOtp}
+                  className="px-3.5 py-3 rounded-xl font-bold bg-cyan-600 text-white shrink-0 cursor-pointer btn-3d"
+                >
+                  {requestOtpMutation.isPending ? 'Sending...' : 'Send 6-Digit OTP'}
+                </button>
               </div>
 
               {otpStatusBanner && (
@@ -517,10 +551,11 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
                 </div>
               )}
 
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  6-Digit Verification OTP (Sent to Email / WhatsApp / DLT SMS)
-                </label>
+              <OutlinedField
+                label="6-Digit OTP"
+                icon={<KeyRound className="w-3.5 h-3.5" />}
+                accentColor="amber"
+              >
                 <input
                   type="text"
                   required
@@ -528,24 +563,39 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="Enter 6-digit OTP (e.g. 482910)"
-                  className="w-full px-3.5 py-2.5 rounded-xl font-mono text-base tracking-widest bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                  className="outlined-input font-mono text-base tracking-widest"
                 />
-              </div>
+              </OutlinedField>
 
               {otpMode === 'PASSWORD_RESET' && (
-                <div>
-                  <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                    New Password (Min 8 chars, 1 Uppercase, 1 Number)
-                  </label>
+                <OutlinedField
+                  label="New Password"
+                  icon={<Lock className="w-3.5 h-3.5" />}
+                  accentColor="amber"
+                  rightElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowResetPassword((prev) => !prev)}
+                      aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition"
+                    >
+                      {showResetPassword ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  }
+                >
                   <input
-                    type="password"
+                    type={showResetPassword ? 'text' : 'password'}
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new strong password"
-                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    placeholder="Min 8 chars, 1 uppercase, 1 number"
+                    className="outlined-input text-xs"
                   />
-                </div>
+                </OutlinedField>
               )}
 
               <button
@@ -575,18 +625,18 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
               noValidate
             >
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Student Full Name (Legal Name for Certificates)
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <OutlinedField
+                  label="Full Legal Name"
+                  icon={<User className="w-4 h-4" />}
+                  accentColor="emerald"
+                >
                   <input
                     type="text"
                     {...signupForm.register('fullName')}
                     placeholder="e.g. Ananya Chatterjee"
-                    className="w-full pl-10 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    className="outlined-input text-xs"
                   />
-                </div>
+                </OutlinedField>
                 <p className="text-[10px] text-slate-500 mt-1">
                   Note: Once registered, your legal name can only be modified by an Administrator.
                 </p>
@@ -598,18 +648,18 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <OutlinedField
+                  label="Email Address"
+                  icon={<Mail className="w-4 h-4" />}
+                  accentColor="emerald"
+                >
                   <input
                     type="email"
                     {...signupForm.register('email')}
                     placeholder="student.name@institute.edu.in"
-                    className="w-full pl-10 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    className="outlined-input text-xs"
                   />
-                </div>
+                </OutlinedField>
                 {signupForm.formState.errors.email && (
                   <p className="text-[11px] text-rose-500 mt-0.5">
                     {signupForm.formState.errors.email.message}
@@ -618,50 +668,60 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                    WhatsApp Number
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      {...signupForm.register('phone')}
-                      placeholder="+91-9876543210"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-                    />
-                  </div>
-                </div>
+                <OutlinedField
+                  label="WhatsApp Number"
+                  icon={<Phone className="w-3.5 h-3.5" />}
+                  accentColor="emerald"
+                >
+                  <input
+                    type="text"
+                    {...signupForm.register('phone')}
+                    placeholder="+91-9876543210"
+                    className="outlined-input text-xs"
+                  />
+                </OutlinedField>
 
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1">
-                    Referral Code (Optional)
-                  </label>
-                  <div className="relative">
-                    <Gift className="w-3.5 h-3.5 text-emerald-400 absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      {...signupForm.register('referralCode')}
-                      placeholder="ARGON-SARAH42"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-emerald-500/40"
-                    />
-                  </div>
-                </div>
+                <OutlinedField
+                  label="Referral Code (Optional)"
+                  icon={<Gift className="w-3.5 h-3.5 text-emerald-400" />}
+                  accentColor="emerald"
+                >
+                  <input
+                    type="text"
+                    {...signupForm.register('referralCode')}
+                    placeholder="ARGON-SARAH42"
+                    className="outlined-input text-xs font-mono"
+                  />
+                </OutlinedField>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Create Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <OutlinedField
+                  label="Create Password"
+                  icon={<Lock className="w-4 h-4" />}
+                  accentColor="emerald"
+                  rightElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowSignupPassword((prev) => !prev)}
+                      aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition"
+                    >
+                      {showSignupPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  }
+                >
                   <input
-                    type="password"
+                    type={showSignupPassword ? 'text' : 'password'}
                     {...signupForm.register('password')}
                     placeholder="Min 8 chars, 1 uppercase, 1 digit"
-                    className="w-full pl-10 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                    className="outlined-input text-xs"
                   />
-                </div>
+                </OutlinedField>
                 {signupForm.formState.errors.password && (
                   <p className="text-[11px] text-rose-500 mt-0.5">
                     {signupForm.formState.errors.password.message}
@@ -682,13 +742,13 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
           )}
 
           <div
-            style={{ borderColor: isDark ? '#1E293B' : '#E2E8F0' }}
-            className="mt-6 pt-5 border-t flex items-center justify-between text-xs text-slate-500"
+            style={{ borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)' }}
+            className="mt-6 pt-5 border-t flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200"
           >
-            <span>Server-enforced RBAC + HttpOnly session</span>
+            <span>Secure Role-Based Session</span>
             <Link
               href={meta.dashboardPath}
-              className="font-semibold text-violet-600 dark:text-violet-400 hover:underline"
+              className="font-semibold text-violet-700 dark:text-violet-300 hover:underline whitespace-nowrap"
             >
               Open {meta.role} Dashboard →
             </Link>
@@ -696,8 +756,10 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
         </div>
       </main>
 
-      <footer className="max-w-6xl w-full mx-auto text-center text-xs text-slate-500">
-        Protected by 5-Layer Authorization Middleware • Hostinger VPS Ready • Timezone: Asia/Kolkata
+      <footer className="relative z-10 max-w-6xl w-full mx-auto flex justify-center">
+        <span className="px-4 py-1.5 rounded-full text-xs font-medium text-slate-900 dark:text-slate-200 liquid-glass">
+          Saampark Institute Private Limited • Academic Portal • IST (Asia/Kolkata)
+        </span>
       </footer>
     </div>
   );

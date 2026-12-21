@@ -30,7 +30,7 @@ export const ROLE_PORTAL_CONFIG: Record<RolePanelType, RolePortalMetadata> = {
     badgeLabel: 'STUDENT LEARNING HUB',
     portalTitle: 'Student Portal Login',
     portalSubtitle:
-      'Access your enrolled courses, 100ms live classrooms, YouTube recordings, attendance codes, and wallet.',
+      'Access your enrolled courses, live classrooms, recorded lectures, attendance, and wallet.',
     accentGradient: 'from-violet-500 to-cyan-400',
     demoEmail: 'sarah.student@institute.edu',
   },
@@ -41,7 +41,7 @@ export const ROLE_PORTAL_CONFIG: Record<RolePanelType, RolePortalMetadata> = {
     badgeLabel: "TEACHER'S COCKPIT",
     portalTitle: 'Faculty & Instructor Sign In',
     portalSubtitle:
-      '',
+      'Manage your assigned courses, live classrooms, attendance codes, grading queues, and revenue-share payouts.',
     accentGradient: 'from-indigo-500 to-violet-500',
     demoEmail: 'prof.david@institute.edu',
   },

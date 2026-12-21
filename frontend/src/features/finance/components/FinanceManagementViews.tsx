@@ -409,35 +409,35 @@ function StudentReferralShareCard({
   };
 
   return (
-    <div className="rounded-2xl border-2 border-violet-500/40 bg-gradient-to-br from-violet-950/30 via-slate-900/60 to-cyan-950/30 p-6 space-y-4 shadow-lg">
+    <div className="rounded-2xl border-2 border-violet-500/35 bg-white dark:bg-gradient-to-br dark:from-violet-950/50 dark:via-slate-900/80 dark:to-cyan-950/40 text-slate-900 dark:text-slate-100 p-6 space-y-4 card-3d">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+        <div className="min-w-0 flex-1">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
             <Gift className="w-3.5 h-3.5" /> Earn Wallet Rewards on Friend’s 1st Verified Payment
           </span>
           <h2 className="text-base font-extrabold mt-2">
             Invite Friends with Your Direct Referral Registration Link
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             When your friend opens your referral link below, it automatically redirects them to the Student Sign-Up screen with your referral code pre-applied.
           </p>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-950/90 border border-cyan-500/40 flex items-center gap-3">
+        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-cyan-500/40 flex items-center gap-3">
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+            <p className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
               Your Referral Code
             </p>
-            <p className="text-lg font-mono font-extrabold text-cyan-400">{referralCode}</p>
+            <p className="text-lg font-mono font-extrabold text-cyan-600 dark:text-cyan-400">{referralCode}</p>
           </div>
           <button
             type="button"
             onClick={() => copyText(referralCode, 'CODE')}
-            className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             {copiedType === 'CODE' ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" /> Copied Code
+                <Check className="w-3.5 h-3.5 text-emerald-500" /> Copied Code
               </>
             ) : (
               <>
@@ -450,8 +450,8 @@ function StudentReferralShareCard({
 
       {/* Direct Shareable Referral URL Box */}
       <div className="space-y-2">
-        <label className="block text-xs font-bold text-slate-300">
-          Direct Student Registration Referral URL (Auto-Fills Code on `/student/login`)
+        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+          Direct Student Registration Referral URL
         </label>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
@@ -459,7 +459,7 @@ function StudentReferralShareCard({
             readOnly
             value={referralUrl}
             onClick={(e) => (e.target as HTMLInputElement).select()}
-            className="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-mono bg-slate-950 text-emerald-300 border border-slate-700 focus:outline-none"
+            className="flex-1 px-3.5 py-2.5 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-950 text-emerald-700 dark:text-emerald-300 border border-slate-300 dark:border-slate-700 focus:outline-none"
           />
           <button
             type="button"
@@ -690,7 +690,7 @@ export function AdminPaymentsAndPayoutsView() {
               <RotateCcw className="w-4 h-4 text-indigo-400" /> Academic / Medical Moratorium &amp; Installment Schedule Extension
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Shifts unpaid (`PENDING` or `OVERDUE`) installment `dueAt` and `graceEndsAt` dates forward by 1–90 days and automatically unlocks `SUSPENDED_OVERDUE` students.
+              Shifts unpaid or overdue installment due dates forward by 1–90 days and automatically unlocks suspended accounts.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -848,7 +848,7 @@ export function AdminPaymentsAndPayoutsView() {
                           <button
                             type="button"
                             onClick={() => printGstTaxInvoiceDocument(tx)}
-                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                           >
                             <Printer className="w-3 h-3" /> Print Invoice
                           </button>
@@ -1414,7 +1414,7 @@ export function StudentWalletAndRedemptionView() {
             {/* 5. Append-Only Wallet Transactions Ledger */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131127] p-6">
               <h3 className="text-sm font-bold mb-3 flex items-center gap-2">
-                <Wallet className="w-4 h-4 text-cyan-400" /> Append-Only Wallet Transactions (`wallet_transactions`)
+                <Wallet className="w-4 h-4 text-cyan-400" /> Wallet Ledger &amp; Transactions
               </h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">

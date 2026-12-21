@@ -436,7 +436,7 @@ export function InteractiveJitsiAndYouTubeStudioStage({
     <div
       className={
         fullScreenLayout
-          ? "flex flex-col h-screen w-screen bg-slate-950 text-white p-3 sm:p-4 gap-3 overflow-hidden"
+          ? "flex flex-col h-screen w-full bg-slate-950 text-white p-3 sm:p-4 gap-3 overflow-hidden"
           : "rounded-2xl border border-emerald-500/50 bg-slate-950 text-white p-4 sm:p-5 shadow-xl space-y-4"
       }
     >

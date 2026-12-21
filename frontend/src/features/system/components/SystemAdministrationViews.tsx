@@ -339,9 +339,9 @@ export function AdminAuditLogsExplorerView() {
   return (
     <RolePanelShell
       role="ADMIN"
-      operatorName="Security & Compliance Auditor"
-      operatorSubtitle="Append-Only Immutable Ledger"
-      headerTitle="Append-Only Audit Log Explorer (`audit_logs`)"
+      operatorName="Security & Compliance"
+      operatorSubtitle="Security & Activity Ledger"
+      headerTitle="Security & Activity Audit Logs"
     >
       <div className="space-y-6">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 flex flex-wrap items-center justify-between gap-3">
@@ -881,7 +881,7 @@ export function AdminPlatformSettingsView() {
         {vpsHealth && (
           <div className="rounded-2xl border border-emerald-500/40 bg-white dark:bg-[#111827] p-6 space-y-4">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Server className="w-4 h-4 text-emerald-400" /> Hostinger VPS Runtime & Adapter Readiness
+              <Server className="w-4 h-4 text-emerald-400" /> Server &amp; Integration Health
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900">

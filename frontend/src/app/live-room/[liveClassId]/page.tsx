@@ -97,7 +97,7 @@ function DedicatedLiveClassroomContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen w-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-3 p-6">
+      <div className="min-h-screen w-full bg-slate-950 text-white flex flex-col items-center justify-center gap-3 p-6">
         <Video className="w-8 h-8 text-cyan-400 animate-pulse" />
         <p className="text-sm font-medium text-slate-300">
           Connecting to live classroom...
@@ -108,7 +108,7 @@ function DedicatedLiveClassroomContent() {
 
   if (error) {
     return (
-      <div className="min-h-screen w-screen bg-slate-950 text-white flex items-center justify-center p-6">
+      <div className="min-h-screen w-full bg-slate-950 text-white flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-2xl border border-rose-500/40 bg-slate-900 p-6 text-center space-y-4">
           <AlertTriangle className="w-8 h-8 text-rose-400 mx-auto" />
           <h1 className="text-base font-bold">Could not join live classroom</h1>
@@ -136,7 +136,7 @@ function DedicatedLiveClassroomContent() {
 
   if (hasLeft || !ticket) {
     return (
-      <div className="min-h-screen w-screen bg-slate-950 text-white flex items-center justify-center p-6">
+      <div className="min-h-screen w-full bg-slate-950 text-white flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center space-y-4">
           <Video className="w-8 h-8 text-emerald-400 mx-auto" />
           <h1 className="text-base font-bold">You left the live classroom</h1>
@@ -181,7 +181,7 @@ export default function DedicatedLiveClassroomPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen w-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-3 p-6">
+        <div className="min-h-screen w-full bg-slate-950 text-white flex flex-col items-center justify-center gap-3 p-6">
           <Video className="w-8 h-8 text-cyan-400 animate-pulse" />
           <p className="text-sm font-medium text-slate-300">
             Loading live classroom...

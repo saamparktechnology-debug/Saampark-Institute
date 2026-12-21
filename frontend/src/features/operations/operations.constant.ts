@@ -4,7 +4,7 @@ export const TICKET_CATEGORIES = [
   { label: 'Payment & Billing Issue', value: 'PAYMENT_ISSUE' },
   { label: 'Enrollment & Installment Issue', value: 'ENROLLMENT_ISSUE' },
   { label: 'Course Content Issue', value: 'COURSE_ISSUE' },
-  { label: '100ms Live Class Issue', value: 'LIVE_CLASS_ISSUE' },
+  { label: 'Live Class Issue', value: 'LIVE_CLASS_ISSUE' },
 ] as const;
 
 export const TICKET_PRIORITIES = [

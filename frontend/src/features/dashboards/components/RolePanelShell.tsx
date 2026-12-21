@@ -18,6 +18,10 @@ import {
   Sparkles,
   BookOpen,
   PlayCircle,
+  Menu,
+  X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { RolePanelType } from "@/features/auth/types/auth.types";
 import { ROLE_PORTAL_CONFIG } from "@/features/auth/auth.constant";
@@ -59,6 +63,8 @@ export function RolePanelShell({
   const [searchTerm, setSearchTerm] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [currentSearch, setCurrentSearch] = useState("");
 
   const { data: authProfile } = useAuthProfileQuery();
@@ -76,6 +82,7 @@ export function RolePanelShell({
     if (typeof window !== "undefined") {
       setCurrentSearch(window.location.search || "");
     }
+    setMobileMenuOpen(false);
   }, [pathname]);
 
   const resolvedOperatorName =
@@ -125,46 +132,99 @@ export function RolePanelShell({
         backgroundColor: isDark ? "#090D16" : "#F8FAFC",
         color: isDark ? "#F8FAFC" : "#0F172A",
       }}
-      className="min-h-screen flex argon-shell-bg transition-colors duration-300"
+      className="min-h-screen lg:h-screen lg:overflow-hidden w-full flex overflow-x-clip argon-shell-bg transition-colors duration-300"
     >
-      {/* Role-Specific Categorized Sidebar */}
+      {/* Mobile Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Role-Specific Categorized Sidebar (Off-canvas Drawer on Mobile, Locked Collapsible Rail on Desktop) */}
       <aside
         style={{
           backgroundColor: isDark ? "#0D1322" : "#FFFFFF",
           borderColor: isDark ? "#1E293B" : "#E2E8F0",
         }}
-        className="w-60 shrink-0 border-r argon-sidebar-bg backdrop-blur-xl flex flex-col justify-between p-4 transition-colors duration-300"
+        className={`fixed inset-y-0 left-0 z-50 w-72 ${
+          sidebarCollapsed ? "lg:w-[76px]" : "lg:w-64"
+        } lg:static lg:h-screen shrink-0 border-r argon-sidebar-bg backdrop-blur-xl flex flex-col justify-between p-3.5 transition-all duration-200 ease-out shadow-2xl lg:shadow-none ${
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        }`}
       >
-        <div>
+        <div className="min-h-0 flex flex-col flex-1">
           <div
             style={{
               backgroundColor: isDark ? "#111827" : "#F8FAFC",
               borderColor: isDark ? "#1E293B" : "#E2E8F0",
             }}
-            className="flex items-center gap-3 p-2.5 rounded-xl border mb-5"
+            className={`flex items-center ${
+              sidebarCollapsed ? "lg:justify-center lg:p-2" : "justify-between p-2.5"
+            } gap-2 rounded-xl border mb-4 surface-3d`}
           >
-            <div
-              className={`h-9 w-9 rounded-xl bg-gradient-to-br ${portalMeta.accentGradient} flex items-center justify-center text-white font-bold text-xs shadow-md shrink-0`}
+            <div className={`flex items-center gap-3 min-w-0 ${sidebarCollapsed ? "lg:justify-center" : ""}`}>
+              <div
+                className={`h-9 w-9 rounded-xl bg-gradient-to-br ${portalMeta.accentGradient} flex items-center justify-center text-white font-bold text-xs shadow-md shrink-0`}
+                title={resolvedOperatorName || role}
+              >
+                {(resolvedOperatorName || role).slice(0, 2).toUpperCase()}
+              </div>
+              <div className={`min-w-0 ${sidebarCollapsed ? "lg:hidden" : ""}`}>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-violet-500 dark:text-violet-400">
+                  {role === "STUDENT" ? "STUDENT LEARNING" : `${role} PANEL`}
+                </p>
+                <p className="text-xs font-bold truncate">
+                  {resolvedOperatorName}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {resolvedOperatorSubtitle}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer shrink-0"
             >
-              {(resolvedOperatorName || role).slice(0, 2).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-violet-500 dark:text-violet-400">
-                {role === "STUDENT" ? "STUDENT LEARNING" : `${role} PANEL`}
-              </p>
-              <p className="text-xs font-bold truncate">
-                {resolvedOperatorName}
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {resolvedOperatorSubtitle}
-              </p>
-            </div>
+              <X className="w-4 h-4" />
+            </button>
+            {!sidebarCollapsed && (
+              <button
+                type="button"
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+                onClick={() => setSidebarCollapsed(true)}
+                className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer shrink-0 transition"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
-          <nav className="space-y-4 overflow-y-auto max-h-[calc(100vh-210px)] pr-1">
+          {sidebarCollapsed && (
+            <button
+              type="button"
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              onClick={() => setSidebarCollapsed(false)}
+              className="hidden lg:flex items-center justify-center w-full py-2 mb-3 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-400 hover:text-violet-500 hover:border-violet-500/40 transition cursor-pointer"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          )}
+
+          <nav className="space-y-4 overflow-y-auto flex-1 pr-1">
             {sections.map((sec) => (
               <div key={sec.heading}>
-                <p className="px-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1">
+                <p
+                  className={`px-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500 mb-1 ${
+                    sidebarCollapsed ? "lg:hidden" : ""
+                  }`}
+                >
                   {sec.heading}
                 </p>
                 <div className="space-y-0.5">
@@ -195,10 +255,14 @@ export function RolePanelShell({
                       <Link
                         key={item.key}
                         href={item.href}
-                        onClick={() =>
-                          setCurrentSearch(itemQuery ? `?${itemQuery}` : "")
-                        }
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition ${
+                        title={item.label}
+                        onClick={() => {
+                          setCurrentSearch(itemQuery ? `?${itemQuery}` : "");
+                          setMobileMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center ${
+                          sidebarCollapsed ? "lg:justify-center lg:px-2" : "justify-between px-3"
+                        } py-2 rounded-xl text-xs font-medium transition ${
                           isActive
                             ? `bg-gradient-to-r ${portalMeta.accentGradient} text-white shadow-sm`
                             : isDark
@@ -208,15 +272,19 @@ export function RolePanelShell({
                       >
                         <span className="flex items-center gap-2 truncate">
                           {role === "STUDENT" ? (
-                            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                            <BookOpen className="w-4 h-4 shrink-0" />
                           ) : (
-                            <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+                            <LayoutDashboard className="w-4 h-4 shrink-0" />
                           )}
-                          <span className="truncate">{item.label}</span>
+                          <span className={`truncate ${sidebarCollapsed ? "lg:hidden" : ""}`}>
+                            {item.label}
+                          </span>
                         </span>
                         {item.badge ? (
                           <span
                             className={`px-1.5 py-0.5 text-[10px] rounded-full font-bold ${
+                              sidebarCollapsed ? "lg:hidden" : ""
+                            } ${
                               isActive
                                 ? "bg-white/25 text-white"
                                 : "bg-amber-500/15 text-amber-500 border border-amber-500/30"
@@ -226,7 +294,7 @@ export function RolePanelShell({
                           </span>
                         ) : (
                           isActive && (
-                            <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                            <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${sidebarCollapsed ? "lg:hidden" : ""}`} />
                           )
                         )}
                       </Link>
@@ -240,10 +308,14 @@ export function RolePanelShell({
 
         <div
           style={{ borderColor: isDark ? "#1E293B" : "#E2E8F0" }}
-          className="pt-3 border-t space-y-2"
+          className="pt-3 border-t space-y-2 shrink-0"
         >
           {role !== "STUDENT" && (
-            <div className="flex items-center justify-between px-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <div
+              className={`flex items-center justify-between px-2 text-[11px] text-slate-500 dark:text-slate-400 ${
+                sidebarCollapsed ? "lg:hidden" : ""
+              }`}
+            >
               <span className="flex items-center gap-1">
                 <Shield className="w-3.5 h-3.5 text-emerald-500" /> Scope
                 Verified
@@ -253,18 +325,23 @@ export function RolePanelShell({
           )}
           <button
             type="button"
+            title="Sign Out"
             onClick={() => logoutMutation.mutate()}
             disabled={logoutMutation.isPending}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+            className={`w-full flex items-center ${
+              sidebarCollapsed ? "lg:justify-center lg:px-2" : "gap-2 px-3"
+            } py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer`}
           >
-            <LogOut className="w-4 h-4" />
-            {logoutMutation.isPending ? "Signing out..." : "Sign Out"}
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span className={sidebarCollapsed ? "lg:hidden" : ""}>
+              {logoutMutation.isPending ? "Signing out..." : "Sign Out"}
+            </span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* Main Content Area (Locked Header + Independent Scrollable Body) */}
+      <div className="flex-1 flex flex-col min-w-0 lg:h-screen lg:overflow-hidden">
         <header
           style={{
             backgroundColor: isDark
@@ -272,10 +349,23 @@ export function RolePanelShell({
               : "rgba(255, 255, 255, 0.92)",
             borderColor: isDark ? "#1E293B" : "#E2E8F0",
           }}
-          className="h-15 border-b backdrop-blur-md px-6 flex items-center justify-between gap-4 transition-colors duration-300 relative z-30"
+          className="sticky top-0 h-15 border-b backdrop-blur-md px-3.5 sm:px-6 flex items-center justify-between gap-3 sm:gap-4 transition-colors duration-300 z-30"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-base sm:text-lg font-bold tracking-tight truncate">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={() => setMobileMenuOpen(true)}
+              style={{
+                backgroundColor: isDark ? "#1E293B" : "#F1F5F9",
+                borderColor: isDark ? "#334155" : "#CBD5E1",
+                color: isDark ? "#F8FAFC" : "#0F172A",
+              }}
+              className="lg:hidden p-2 rounded-xl border shrink-0 cursor-pointer hover:opacity-90 transition"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <h1 className="text-sm sm:text-lg font-bold tracking-tight truncate">
               {cleanHeaderTitle}
             </h1>
             {role === "STUDENT" ? (
@@ -295,7 +385,7 @@ export function RolePanelShell({
               </div>
             ) : (
               <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-                RBAC Active: {role}
+                {role} Portal
               </span>
             )}
           </div>
@@ -432,7 +522,7 @@ export function RolePanelShell({
                     borderColor: isDark ? "#1E293B" : "#CBD5E1",
                     color: isDark ? "#F8FAFC" : "#0F172A",
                   }}
-                  className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border shadow-2xl p-4 space-y-3 z-50"
+                  className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 rounded-2xl border shadow-2xl p-4 space-y-3 z-50"
                 >
                   <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
                     <div>
@@ -548,7 +638,7 @@ export function RolePanelShell({
           </div>
         </header>
 
-        <main className="flex-1 p-5 sm:p-6 overflow-y-auto">{children}</main>
+        <main className="flex-1 w-full min-w-0 p-3.5 sm:p-6 overflow-x-hidden overflow-y-auto">{children}</main>
       </div>
     </div>
   );

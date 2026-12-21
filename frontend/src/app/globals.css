@@ -4,9 +4,241 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     @apply antialiased selection:bg-violet-500 selection:text-white;
   }
+
+  main > *,
+  .grid > * {
+    min-width: 0;
+  }
+
+  /* Sleek cross-browser thin scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+
+  html.dark *,
+  html[data-theme="dark"] * {
+    scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 9999px;
+  }
+
+  html.dark *::-webkit-scrollbar-thumb,
+  html[data-theme="dark"] *::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.45);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(124, 58, 237, 0.55);
+  }
+}
+
+/* ==========================================================================
+   3D Tactile / Elevated Surface Utilities
+   ========================================================================== */
+.surface-3d {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 8px 24px -4px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+html.dark .surface-3d,
+html[data-theme="dark"] .surface-3d {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.35),
+    0 14px 32px -6px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.card-3d {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 6px 18px -4px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.card-3d:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.08),
+    0 14px 28px -6px rgba(124, 58, 237, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html.dark .card-3d,
+html[data-theme="dark"] .card-3d {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.3),
+    0 10px 24px -6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+html.dark .card-3d:hover,
+html[data-theme="dark"] .card-3d:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.45),
+    0 18px 36px -8px rgba(124, 58, 237, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.btn-3d {
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.btn-3d:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.btn-3d:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+/* Notched-border Outlined Field input reset */
+.outlined-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 0.875rem;
+  line-height: 1.35rem;
+  padding: 0.2rem 0;
+  color: inherit;
+}
+
+.outlined-input::placeholder {
+  color: #94a3b8;
+  opacity: 0.85;
+}
+
+/* iPhone-Style Liquid Glass Surface + Animated Aurora Keyframes */
+@keyframes bgDrift {
+  0% {
+    transform: scale(1.03) translate3d(0%, 0%, 0);
+  }
+  50% {
+    transform: scale(1.14) translate3d(-2.5%, -1.5%, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(0%, 0%, 0);
+  }
+}
+
+@keyframes auroraFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(42px, -32px, 0) scale(1.14);
+  }
+}
+
+.animate-bg-drift {
+  animation: bgDrift 10s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-aurora-float {
+  animation: auroraFloat 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.liquid-glass {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.42) 55%,
+    rgba(241, 245, 249, 0.56) 100%
+  );
+  backdrop-filter: blur(28px) saturate(240%) brightness(1.12);
+  -webkit-backdrop-filter: blur(28px) saturate(240%) brightness(1.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 30px 70px -14px rgba(15, 23, 42, 0.32),
+    0 0 0 1px rgba(255, 255, 255, 0.45),
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 8px rgba(255, 255, 255, 0.35);
+}
+
+.liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.12) 32%,
+    transparent 60%,
+    rgba(6, 182, 212, 0.08) 100%
+  );
+}
+
+html.dark .liquid-glass,
+html[data-theme="dark"] .liquid-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(13, 18, 34, 0.66) 0%,
+    rgba(15, 23, 42, 0.52) 55%,
+    rgba(19, 26, 48, 0.64) 100%
+  );
+  backdrop-filter: blur(44px) saturate(220%) brightness(1.08);
+  -webkit-backdrop-filter: blur(44px) saturate(220%) brightness(1.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 34px 80px -14px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 2px 2px rgba(255, 255, 255, 0.36),
+    inset 0 -2px 6px rgba(255, 255, 255, 0.08);
+}
+
+html.dark .liquid-glass::before,
+html[data-theme="dark"] .liquid-glass::before {
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(255, 255, 255, 0.03) 34%,
+    transparent 60%,
+    rgba(124, 58, 237, 0.08) 100%
+  );
 }
 
 /* ==========================================================================

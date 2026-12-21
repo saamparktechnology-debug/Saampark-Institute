@@ -5,6 +5,8 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RolePanelShell } from '@/features/dashboards/components/RolePanelShell';
+import { useTheme } from '@/providers/AppProviders';
+import { OutlinedField } from '@/components/ui/OutlinedField';
 import {
   useCoursesListQuery,
   useEnrollmentsListQuery,
@@ -48,6 +50,8 @@ import {
   Printer,
   Play,
   RotateCcw,
+  Sun,
+  Moon,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -2271,6 +2275,8 @@ export function PublicCertificateVerificationPortal({
 }: {
   initialCode?: string;
 }) {
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === 'dark';
   const [codeInput, setCodeInput] = useState<string>(initialCode);
   const [origin, setOrigin] = useState<string>('http://localhost:3000');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
@@ -2292,6 +2298,7 @@ export function PublicCertificateVerificationPortal({
     data: verificationResult,
     isFetching,
     isError,
+    refetch,
   } = useVerifyCertificateQuery(codeInput);
 
   const publicShareUrl = codeInput.trim()
@@ -2307,26 +2314,54 @@ export function PublicCertificateVerificationPortal({
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-6">
-      <header className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+    <div
+      style={{
+        backgroundColor: isDark ? '#090D16' : '#F1F5F9',
+        color: isDark ? '#F8FAFC' : '#0F172A',
+      }}
+      className="min-h-screen flex flex-col justify-between p-5 sm:p-6 transition-colors duration-300"
+    >
+      <header className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center text-slate-950 font-extrabold shadow-lg">
-            GA
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center text-white font-extrabold shadow-lg btn-3d shrink-0">
+            SI
           </div>
           <div>
-            <span className="font-bold tracking-tight text-lg text-white">
+            <span className="font-bold tracking-tight text-base sm:text-lg">
               Saampark Institute Private Limited
             </span>
-            <span className="block text-xs text-slate-400">
-              Official Public Academic Credential Verification Registry (No Login Required)
+            <span className="block text-xs text-slate-500 dark:text-slate-400">
+              Official Public Academic Credential Verification Registry
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle Dark or Light Mode"
+            style={{
+              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+              borderColor: isDark ? '#334155' : '#CBD5E1',
+              color: isDark ? '#F8FAFC' : '#0F172A',
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold btn-3d cursor-pointer"
+          >
+            {isDark ? (
+              <Sun className="w-3.5 h-3.5 text-amber-400" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 text-indigo-600" />
+            )}
+            <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>
+          </button>
           <a
             href="/student/login"
-            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 font-semibold text-slate-200"
+            style={{
+              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+              borderColor: isDark ? '#334155' : '#CBD5E1',
+            }}
+            className="px-3.5 py-2 rounded-xl border font-semibold btn-3d whitespace-nowrap"
           >
             Student Portal →
           </a>
@@ -2334,42 +2369,66 @@ export function PublicCertificateVerificationPortal({
       </header>
 
       <main className="max-w-3xl w-full mx-auto my-auto py-8 space-y-6">
-        <div className="rounded-2xl border border-cyan-500/40 bg-slate-900/90 p-6 sm:p-8 shadow-2xl space-y-5">
+        <div
+          style={{
+            backgroundColor: isDark ? '#111827' : '#FFFFFF',
+            borderColor: isDark ? 'rgba(6, 182, 212, 0.35)' : '#CBD5E1',
+          }}
+          className="rounded-2xl border p-6 sm:p-8 surface-3d space-y-5"
+        >
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
               <ShieldCheck className="w-3.5 h-3.5" /> Public Credential Verification Portal
             </span>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-white pt-1">
+            <h1 className="text-xl sm:text-2xl font-extrabold pt-1">
               Verify Course Completion Certificate
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Employers, universities, and credential evaluators can verify any Saampark Institute certificate by entering its Certificate Number below or opening its direct verification URL.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <input
-              type="text"
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-              placeholder="Enter Certificate Number (e.g. CERT-ARGON-2026-PHYS401-0042)"
-              className="flex-1 px-4 py-3 rounded-xl text-xs sm:text-sm font-mono bg-slate-950 border border-slate-700 text-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-            />
+          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">
+            <OutlinedField
+              label="Certificate Number"
+              icon={<Search className="w-4 h-4" />}
+              accentColor="cyan"
+              className="flex-1"
+            >
+              <input
+                type="text"
+                value={codeInput}
+                onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+                placeholder="e.g. CERT-ARGON-2026-PHYS401-0042"
+                className="outlined-input text-xs sm:text-sm font-mono"
+              />
+            </OutlinedField>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="px-4 py-3 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-cyan-500 text-white btn-3d cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              Verify
+            </button>
             <button
               type="button"
               onClick={copyShareUrl}
-              className="px-4 py-3 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer shrink-0"
+              style={{
+                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                borderColor: isDark ? '#334155' : '#CBD5E1',
+              }}
+              className="px-4 py-3 rounded-xl text-xs font-bold border btn-3d cursor-pointer shrink-0 whitespace-nowrap"
             >
-              {copiedLink ? '✓ Verification URL Copied!' : '🔗 Copy Direct Verify Link'}
+              {copiedLink ? '✓ Link Copied!' : 'Copy Verify Link'}
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-            <span>Sample Seeded Certificate:</span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Example Certificate:</span>
             <button
               type="button"
               onClick={() => setCodeInput('CERT-ARGON-2026-PHYS401-0042')}
-              className="px-2.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono font-bold hover:bg-cyan-500/25 cursor-pointer"
+              className="px-2.5 py-0.5 rounded bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 font-mono font-bold hover:bg-cyan-500/25 cursor-pointer"
             >
               CERT-ARGON-2026-PHYS401-0042
             </button>
@@ -2392,26 +2451,26 @@ export function PublicCertificateVerificationPortal({
 
           {verificationResult && !isError && (
             <div
-              className={`rounded-2xl border-2 p-6 space-y-5 ${
+              className={`rounded-2xl border-2 p-6 space-y-5 card-3d ${
                 verificationResult.valid
-                  ? 'border-emerald-500/60 bg-emerald-950/20'
-                  : 'border-rose-500/60 bg-rose-950/20'
+                  ? 'border-emerald-500/50 bg-emerald-50/70 dark:bg-emerald-950/25'
+                  : 'border-rose-500/50 bg-rose-50/70 dark:bg-rose-950/25'
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div>
-                  <p className="text-[11px] font-mono uppercase tracking-widest text-amber-400 font-bold">
+                  <p className="text-[11px] font-mono uppercase tracking-widest text-amber-700 dark:text-amber-400 font-bold">
                     Saampark Institute • Verified Digital Credential
                   </p>
-                  <h2 className="text-lg font-extrabold text-white mt-0.5">
+                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
                     {verificationResult.courseTitle} ({verificationResult.courseCode})
                   </h2>
                 </div>
                 <span
                   className={`px-3.5 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 ${
                     verificationResult.valid
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
+                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40'
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
@@ -2422,24 +2481,24 @@ export function PublicCertificateVerificationPortal({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <span className="text-slate-400 block text-[11px]">Awarded Student (Legal Name)</span>
-                  <strong className="text-base text-cyan-300 font-extrabold">
+                <div className="p-3.5 rounded-xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Awarded Student (Legal Name)</span>
+                  <strong className="text-base text-cyan-700 dark:text-cyan-300 font-extrabold">
                     {verificationResult.studentName}
                   </strong>
                   {verificationResult.studentCode && (
-                    <span className="block font-mono text-[11px] text-slate-400 mt-0.5">
+                    <span className="block font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       Student ID: {verificationResult.studentCode}
                     </span>
                   )}
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
-                  <span className="text-slate-400 block text-[11px]">Certificate Serial Number</span>
-                  <strong className="text-sm font-mono text-emerald-400">
+                <div className="p-3.5 rounded-xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+                  <span className="text-slate-500 dark:text-slate-400 block text-[11px]">Certificate Serial Number</span>
+                  <strong className="text-sm font-mono text-emerald-700 dark:text-emerald-400">
                     {verificationResult.certificateNumber}
                   </strong>
-                  <span className="block text-[11px] text-slate-400 mt-0.5">
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     Issued On: {new Date(verificationResult.issuedAt).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'long',
@@ -2449,10 +2508,10 @@ export function PublicCertificateVerificationPortal({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2">
-                <span className="text-slate-400">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400 min-w-0">
                   Public Verification Permalink:{' '}
-                  <code className="text-cyan-300 font-mono">{publicShareUrl}</code>
+                  <code className="text-cyan-600 dark:text-cyan-300 font-mono break-all">{publicShareUrl}</code>
                 </span>
                 <button
                   type="button"

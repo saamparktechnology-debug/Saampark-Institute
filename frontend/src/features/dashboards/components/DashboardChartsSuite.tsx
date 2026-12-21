@@ -12,15 +12,21 @@ import {
 // REUSABLE CHART CARD WRAPPER (Explicit Dark/Light Mode Surface & Text)
 // ============================================================================
 
+function formatShortLabel(label: string, max = 12): string {
+  const clean = (label || '').trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, max - 1)}…`;
+}
+
 export function ChartCardShell({
   title,
   subtitle,
-  chartTypeBadge,
+  chartTypeBadge: _chartTypeBadge,
   children,
 }: {
   title: string;
   subtitle: string;
-  chartTypeBadge: string;
+  chartTypeBadge?: string;
   children: React.ReactNode;
 }) {
   const { theme } = useTheme();
@@ -33,28 +39,27 @@ export function ChartCardShell({
         borderColor: isDark ? '#1E293B' : '#E2E8F0',
         color: isDark ? '#F8FAFC' : '#0F172A',
       }}
-      className="rounded-2xl border p-5 shadow-sm flex flex-col justify-between gap-4 transition-colors duration-300"
+      className="rounded-2xl border p-5 card-3d flex flex-col justify-between gap-4 transition-colors duration-300"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div>
+      <div className="flex items-start justify-between gap-2 min-w-0">
+        <div className="min-w-0">
           <h3
             style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
             className="text-sm font-bold tracking-tight"
           >
             {title}
           </h3>
-          <p
-            style={{ color: isDark ? '#94A3B8' : '#64748B' }}
-            className="text-[11px] mt-0.5"
-          >
-            {subtitle}
-          </p>
+          {subtitle && (
+            <p
+              style={{ color: isDark ? '#94A3B8' : '#64748B' }}
+              className="text-[11px] mt-0.5"
+            >
+              {subtitle}
+            </p>
+          )}
         </div>
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-violet-500/15 text-violet-600 dark:text-violet-400 border border-violet-500/30 shrink-0">
-          {chartTypeBadge}
-        </span>
       </div>
-      <div className="w-full">{children}</div>
+      <div className="w-full min-w-0">{children}</div>
     </div>
   );
 }
@@ -118,7 +123,7 @@ export function SvgLineChart({
 
   return (
     <div className="space-y-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-visible">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-hidden">
         {[0.25, 0.5, 0.75, 1].map((ratio) => {
           const y = height - padY - ratio * (height - padY * 2);
           return (
@@ -190,7 +195,7 @@ export function SvgLineChart({
               fill={isDark ? '#94A3B8' : '#64748B'}
               className="text-[9px]"
             >
-              {c.label.slice(0, 10)}
+              {formatShortLabel(c.label, 12)}
             </text>
           </g>
         ))}
@@ -282,7 +287,7 @@ export function SvgAreaChart({
             fill={isDark ? '#94A3B8' : '#64748B'}
             className="text-[9px]"
           >
-            {c.label.slice(0, 10)}
+            {formatShortLabel(c.label, 12)}
           </text>
         </g>
       ))}
@@ -346,7 +351,7 @@ export function SvgStackedAreaChart({
 
   return (
     <div className="space-y-2">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-visible">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-hidden">
         <polygon points={poly3} fill={seriesMeta[2].color} fillOpacity="0.35" />
         <polyline fill="none" stroke={seriesMeta[2].color} strokeWidth="2" points={topPts} />
 
@@ -365,7 +370,7 @@ export function SvgStackedAreaChart({
             fill={isDark ? '#94A3B8' : '#64748B'}
             className="text-[9px]"
           >
-            {d.label.slice(0, 10)}
+            {formatShortLabel(d.label, 12)}
           </text>
         ))}
       </svg>
@@ -682,12 +687,12 @@ export function SvgPieChart({ data }: { data: ChartLabelValue[] }) {
         )}
       </svg>
 
-      <div className="flex-1 space-y-2 w-full text-xs">
+      <div className="flex-1 min-w-0 space-y-2 w-full text-xs">
         {data.map((slice) => {
           const pct = rawTotal > 0 ? Math.round((slice.value / total) * 100) : 0;
           return (
-            <div key={slice.label} className="flex items-center justify-between">
-              <span className="flex items-center gap-2">
+            <div key={slice.label} className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 min-w-0">
                 <span
                   style={{ backgroundColor: slice.color || '#06B6D4' }}
                   className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
@@ -701,7 +706,7 @@ export function SvgPieChart({ data }: { data: ChartLabelValue[] }) {
               </span>
               <span
                 style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
-                className="font-mono font-bold"
+                className="font-mono font-bold whitespace-nowrap shrink-0"
               >
                 {slice.value} ({pct}%)
               </span>
@@ -784,10 +789,10 @@ export function SvgDonutChart({
         </div>
       </div>
 
-      <div className="flex-1 space-y-2 w-full text-xs">
+      <div className="flex-1 min-w-0 space-y-2 w-full text-xs">
         {data.map((seg) => (
-          <div key={seg.label} className="flex items-center justify-between">
-            <span className="flex items-center gap-2">
+          <div key={seg.label} className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 min-w-0">
               <span
                 style={{ backgroundColor: seg.color || '#10B981' }}
                 className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
@@ -801,7 +806,7 @@ export function SvgDonutChart({
             </span>
             <span
               style={{ color: isDark ? '#F8FAFC' : '#0F172A' }}
-              className="font-mono font-bold"
+              className="font-mono font-bold whitespace-nowrap shrink-0"
             >
               {seg.value.toLocaleString('en-IN')}
             </span>
@@ -1104,7 +1109,7 @@ export function SvgRadarChart({
 
   return (
     <div className="flex items-center justify-center">
-      <svg viewBox="0 0 200 190" className="w-52 h-48 overflow-visible">
+      <svg viewBox="0 0 200 190" className="w-52 h-48 overflow-hidden">
         {[0.33, 0.66, 1].map((ring) => {
           const ringPts = safeAxes
             .map((_a, idx) => {

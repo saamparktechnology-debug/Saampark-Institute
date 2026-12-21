@@ -108,7 +108,7 @@ export function AdminDashboardView() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Live database telemetry (`users`, `courses`, `enrollments`, `payment_transactions`, `wallets`, `audit_logs`)
+              Live institute overview across users, courses, enrollments, payments, and activity
             </p>
             <div className="flex items-center gap-2">
               <Link
@@ -141,20 +141,20 @@ export function AdminDashboardView() {
                 {data.kpis.totalUsers.toLocaleString()}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-cyan-400" /> Live DB count (`users`)
+                <Users className="w-3.5 h-3.5 text-cyan-400" /> Registered accounts
               </p>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 shadow-sm">
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
-                <span>Active Live Classes (100ms)</span>
+                <span>Active Live Classes</span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-semibold">
                   • LIVE
                 </span>
               </div>
               <p className="text-2xl font-extrabold tracking-tight">{data.kpis.activeLiveClasses}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
-                <Video className="w-3.5 h-3.5 text-emerald-400" /> Live DB count (`live_classes`)
+                <Video className="w-3.5 h-3.5 text-emerald-400" /> Scheduled &amp; live sessions
               </p>
             </div>
 
@@ -172,13 +172,13 @@ export function AdminDashboardView() {
                 })}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Aggregated from `payment_transactions`
+                Verified captured payments
               </p>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 shadow-sm">
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
-                <span>Hostinger VPS Health</span>
+                <span>Platform Health</span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-semibold">
                   OK
                 </span>
@@ -187,7 +187,7 @@ export function AdminDashboardView() {
                 {data.kpis.systemHealthPercent}%
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
-                <Activity className="w-3.5 h-3.5 text-emerald-400" /> Prisma MySQL Pool Connected
+                <Activity className="w-3.5 h-3.5 text-emerald-400" /> Live Database Connected
               </p>
             </div>
           </div>
@@ -395,7 +395,7 @@ export function AdminDashboardView() {
 
           {/* Live Audit Log Table */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 shadow-sm">
-            <h2 className="text-sm font-bold mb-4">Live Audit Log & User Activity (`audit_logs`)</h2>
+            <h2 className="text-sm font-bold mb-4">Live Audit Log &amp; User Activity</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -467,7 +467,7 @@ export function StudentDashboardView() {
       )}
       {isError && <ApiErrorBanner error={error} onRetry={() => void refetch()} />}
       {data && (
-        <div className="max-w-7xl mx-auto space-y-6">
+        <div className="w-full space-y-6">
           {/* 1. UDEMY / UDACITY "CONTINUE LEARNING" HERO CARD */}
           {primaryCourse ? (
             <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-violet-950 text-white p-6 sm:p-8 shadow-xl border border-violet-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -507,7 +507,13 @@ export function StudentDashboardView() {
                 {primaryCourse.nextLiveClassAt && (
                   <p className="text-xs text-cyan-300 flex items-center gap-1.5 pt-1">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
-                    Next Live Session: <strong>{primaryCourse.nextLiveClassAt}</strong>
+                    Next Live Session:{' '}
+                    <strong>
+                      {new Date(primaryCourse.nextLiveClassAt).toLocaleString('en-IN', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </strong>
                   </p>
                 )}
               </div>
@@ -519,16 +525,16 @@ export function StudentDashboardView() {
                 >
                   Resume Course →
                 </Link>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/student/live-classes?courseId=${encodeURIComponent(primaryCourse.courseId)}`}
-                    className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 text-center transition"
+                    className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 text-center transition whitespace-nowrap"
                   >
                     Live Classroom
                   </Link>
                   <Link
                     href={`/student/recorded-classes?courseId=${encodeURIComponent(primaryCourse.courseId)}`}
-                    className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 text-center transition"
+                    className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 text-center transition whitespace-nowrap"
                   >
                     Recorded Videos
                   </Link>
@@ -630,11 +636,15 @@ export function StudentDashboardView() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div
+              className={`grid grid-cols-1 ${
+                filteredCourses.length === 1 ? 'lg:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'
+              } gap-5`}
+            >
               {filteredCourses.map((course) => (
                 <div
                   key={course.enrollmentId}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131127] overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131127] overflow-hidden card-3d flex flex-col justify-between"
                 >
                   <div>
                     <div className="h-24 bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-600 p-4 flex items-start justify-between text-white">
@@ -706,15 +716,15 @@ export function StudentDashboardView() {
 
             <Link
               href="/student/examinations"
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131127] p-4 flex items-center justify-between hover:border-violet-500/50 transition"
+              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131127] p-4 flex items-center justify-between gap-2 card-3d hover:border-violet-500/50 transition min-w-0"
             >
-              <div>
-                <p className="text-xs text-slate-500">Exams & Assignments</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-slate-500">Exams &amp; Assignments</p>
                 <p className="text-sm font-bold mt-1 truncate">
                   {data.submissionCountdowns[0]?.title || 'View Quizzes & Grades'}
                 </p>
                 <p className="text-[11px] text-violet-500 font-semibold mt-0.5">
-                  Open Practice & Exams →
+                  Open Practice &amp; Exams →
                 </p>
               </div>
               <Clock className="w-7 h-7 text-violet-500 shrink-0" />
@@ -977,11 +987,15 @@ export function TeacherDashboardView() {
               <p className="text-xs text-slate-500">Average Cohort Grade</p>
               <p className="text-2xl font-extrabold mt-1">{data.kpis.averageGradeLabel}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 shadow-sm">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 card-3d">
               <p className="text-xs text-slate-500">Next Class</p>
-              <p className="text-sm font-extrabold mt-1">{data.kpis.nextClassTitle}</p>
+              <p className="text-sm font-extrabold mt-1 truncate">{data.kpis.nextClassTitle}</p>
               <p className="text-[11px] text-indigo-500 mt-1">
-                Starts in {data.kpis.nextClassStartsInMinutes} mins
+                {data.kpis.nextClassStartsInMinutes <= 0
+                  ? 'Live Now'
+                  : data.kpis.nextClassStartsInMinutes >= 60
+                  ? `Starts in ${Math.floor(data.kpis.nextClassStartsInMinutes / 60)}h ${data.kpis.nextClassStartsInMinutes % 60}m`
+                  : `Starts in ${data.kpis.nextClassStartsInMinutes} mins`}
               </p>
             </div>
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 shadow-sm">
@@ -1369,14 +1383,19 @@ export function SupportDashboardView() {
 
           {/* Kanban Ticket Queue */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5">
-            <h2 className="text-sm font-bold mb-4">Live Kanban Ticket Queue (`support_tickets`)</h2>
+            <h2 className="text-sm font-bold mb-4">Live Support Ticket Queue</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {(['incoming', 'inTriage', 'escalated'] as const).map((colKey) => {
                 const items = data.ticketQueues[colKey];
                 return (
                   <div key={colKey} className="space-y-2.5">
                     <p className="text-xs font-bold uppercase text-slate-500">
-                      {colKey} ({items.length})
+                      {colKey === 'inTriage'
+                        ? 'In Triage'
+                        : colKey === 'incoming'
+                        ? 'Incoming'
+                        : 'Escalated'}{' '}
+                      ({items.length})
                     </p>
                     {items.length === 0 ? (
                       <p className="text-xs text-slate-500 italic">No tickets in this queue.</p>

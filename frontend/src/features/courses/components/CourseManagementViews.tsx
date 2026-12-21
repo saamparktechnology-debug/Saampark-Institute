@@ -257,7 +257,7 @@ export function AdminCoursesView() {
           </h2>
           <p className="text-xs text-slate-500 mb-4">
             Create a category first so courses can be organized in the catalog.
-            Existing categories in MySQL: <strong>{categories.length}</strong>
+            Active categories: <strong>{categories.length}</strong>
           </p>
 
           <form
@@ -995,11 +995,9 @@ export function AdminUsersDirectoryView() {
             Teacher Account
           </h2>
           <p className="text-xs text-slate-500 mb-4">
-            Creates the account with its role-specific profile
-            (`TeacherProfile`, `StudentProfile` + `Wallet`, or
-            `SupportAgentProfile`). Note: Students cannot self-edit their legal
-            name after registration; only Administrators can update student
-            names below.
+            Creates the account with its role-specific profile and wallet. Note:
+            Students cannot self-edit their legal name after registration; only
+            Administrators can update student names below.
           </p>
 
           <form
@@ -1102,7 +1100,7 @@ export function AdminUsersDirectoryView() {
                     <th className="py-2 px-3">Profile Code / Rev Share</th>
                     <th className="py-2 px-3">Status</th>
                     <th className="py-2 px-3 text-right">
-                      Account & Legal Name Action (`PATCH /users/:id/status`)
+                      Account &amp; Legal Name Actions
                     </th>
                   </tr>
                 </thead>
@@ -1164,7 +1162,7 @@ export function AdminUsersDirectoryView() {
                                 setEditingUserId(u.id);
                                 setEditingFullName(u.fullName);
                               }}
-                              className="px-2 py-0.5 rounded bg-violet-500/15 text-violet-400 border border-violet-500/30 text-[10px] font-bold hover:bg-violet-500/25 cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 border border-violet-500/30 text-[10px] font-bold hover:bg-violet-500/25 cursor-pointer whitespace-nowrap shrink-0"
                             >
                               ✏️ Edit Legal Name
                             </button>
@@ -1335,7 +1333,7 @@ export function StudentCoursesCatalogView() {
       operatorSubtitle="Interactive Player & Curriculum"
       headerTitle={courseDetail ? courseDetail.title : "My Courses & Classroom"}
     >
-      <div className="max-w-7xl mx-auto space-y-5">
+      <div className="w-full space-y-5">
         {enrollBanner ? (
           <div className="rounded-xl border border-indigo-400/50 bg-indigo-500/10 px-4 py-3 text-xs font-medium text-indigo-300 flex items-center justify-between">
             <span>{enrollBanner}</span>
@@ -2011,7 +2009,7 @@ export function TeacherCoursesWorkspaceView() {
                   <p className="text-xs font-mono text-indigo-400">{c.code}</p>
                   <p className="text-sm font-bold">{c.title}</p>
                   <p className="text-[11px] text-slate-500">
-                    {c.enrollmentCount} Enrolled Students
+                    {c.enrollmentCount} {c.enrollmentCount === 1 ? "Enrolled Student" : "Enrolled Students"}
                   </p>
                 </div>
                 <button

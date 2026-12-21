@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RolePanelShell } from '@/features/dashboards/components/RolePanelShell';
+import { OutlinedField } from '@/components/ui/OutlinedField';
 import {
   useActiveSessionsQuery,
   useChangePasswordMutation,
@@ -319,9 +320,9 @@ export function SupportCommandWorkspaceView({
                             status: st,
                           })
                         }
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700"
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 btn-3d cursor-pointer"
                       >
-                        Mark {st}
+                        Mark {st === 'IN_TRIAGE' ? 'In Triage' : st === 'RESOLVED' ? 'Resolved' : 'Closed'}
                       </button>
                     ))}
                   </div>
@@ -342,7 +343,7 @@ export function SupportCommandWorkspaceView({
                       value={escalationTarget}
                       onChange={(e) => setEscalationTarget(e.target.value)}
                       placeholder="Escalate to department/lead..."
-                      className="px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
+                      className="flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
                     />
                     <button
                       type="button"
@@ -409,15 +410,15 @@ export function SupportCommandWorkspaceView({
                       }
                       className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
                     />
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="flex items-center gap-2 text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={isInternalNote}
                           onChange={(e) => setIsInternalNote(e.target.checked)}
                         />
-                        <span className="font-semibold text-amber-400">
-                          Post as Internal Collaboration Note (`isInternalNote = true`)
+                        <span className="font-semibold text-amber-600 dark:text-amber-400">
+                          Post as Internal Collaboration Note
                         </span>
                       </label>
                       <button
@@ -947,7 +948,7 @@ export function RoleProfileAndSettingsView({
       operatorSubtitle="Identity, Academic Analytics & Security"
       headerTitle="My Profile, Academic Background & Account Security"
     >
-      <div className="max-w-4xl space-y-6">
+      <div className="w-full space-y-6">
         {isLoading && <p className="text-xs text-slate-500">Loading your profile...</p>}
         {profile && (
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-5">
@@ -1020,133 +1021,124 @@ export function RoleProfileAndSettingsView({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div>
-                    <label className="block font-semibold mb-1">Postal PIN Code</label>
+                  <OutlinedField label="Postal PIN Code" accentColor="cyan">
                     <input
                       type="text"
                       maxLength={6}
                       value={pinCode}
                       onChange={(e) => setPinCode(e.target.value.replace(/[^0-9]/g, ''))}
                       placeholder="e.g. 700091"
-                      className="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs font-mono"
                     />
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">City / Town</label>
+                  <OutlinedField label="City / Town" accentColor="cyan">
                     <input
                       type="text"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="e.g. Kolkata"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs"
                     />
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">State / Union Territory</label>
+                  <OutlinedField label="State / Union Territory" accentColor="cyan">
                     <select
                       value={stateName}
                       onChange={(e) => setStateName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs bg-transparent"
                     >
                       {INDIAN_STATES_LIST.map((st) => (
-                        <option key={st} value={st}>
+                        <option key={st} value={st} className="bg-white dark:bg-slate-900">
                           {st}
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">Current / Highest Qualification</label>
+                  <OutlinedField label="Highest Qualification" accentColor="cyan">
                     <select
                       value={highestQualification}
                       onChange={(e) => setHighestQualification(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs bg-transparent"
                     >
-                      <option value="">Select Qualification</option>
-                      <option value="High School (10+2)">High School (10+2)</option>
-                      <option value="Diploma">Diploma</option>
-                      <option value="B.Tech / B.E.">B.Tech / B.E.</option>
-                      <option value="B.Sc / BCA">B.Sc / BCA</option>
-                      <option value="M.Tech / M.Sc / MCA">M.Tech / M.Sc / MCA</option>
-                      <option value="MBA / PGDM">MBA / PGDM</option>
-                      <option value="Ph.D. / Research Scholar">Ph.D. / Research Scholar</option>
-                      <option value="Working Professional">Working Professional</option>
+                      <option value="" className="bg-white dark:bg-slate-900">Select Qualification</option>
+                      <option value="High School (10+2)" className="bg-white dark:bg-slate-900">High School (10+2)</option>
+                      <option value="Diploma" className="bg-white dark:bg-slate-900">Diploma</option>
+                      <option value="B.Tech / B.E." className="bg-white dark:bg-slate-900">B.Tech / B.E.</option>
+                      <option value="B.Sc / BCA" className="bg-white dark:bg-slate-900">B.Sc / BCA</option>
+                      <option value="M.Tech / M.Sc / MCA" className="bg-white dark:bg-slate-900">M.Tech / M.Sc / MCA</option>
+                      <option value="MBA / PGDM" className="bg-white dark:bg-slate-900">MBA / PGDM</option>
+                      <option value="Ph.D. / Research Scholar" className="bg-white dark:bg-slate-900">Ph.D. / Research Scholar</option>
+                      <option value="Working Professional" className="bg-white dark:bg-slate-900">Working Professional</option>
                     </select>
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">College / University / Organization</label>
+                  <OutlinedField label="College / Organization" accentColor="cyan">
                     <input
                       type="text"
                       value={institutionOrCompany}
                       onChange={(e) => setInstitutionOrCompany(e.target.value)}
                       placeholder="e.g. Jadavpur University"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs"
                     />
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">Graduation Year</label>
+                  <OutlinedField label="Graduation Year" accentColor="cyan">
                     <input
                       type="text"
                       maxLength={4}
                       value={graduationYear}
                       onChange={(e) => setGraduationYear(e.target.value.replace(/[^0-9]/g, ''))}
                       placeholder="e.g. 2026"
-                      className="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs font-mono"
                     />
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">Primary Learning / Career Goal</label>
+                  <OutlinedField label="Primary Career Goal" accentColor="cyan">
                     <select
                       value={careerGoal}
                       onChange={(e) => setCareerGoal(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs bg-transparent"
                     >
-                      <option value="">Select Primary Goal</option>
-                      <option value="Software & AI Engineering">Software &amp; AI Engineering</option>
-                      <option value="Data Science & Analytics">Data Science &amp; Analytics</option>
-                      <option value="Cyber Security & Cloud">Cyber Security &amp; Cloud</option>
-                      <option value="Core Sciences & Research">Core Sciences &amp; Research</option>
-                      <option value="Competitive Exams (GATE / NET / JEE)">
+                      <option value="" className="bg-white dark:bg-slate-900">Select Primary Goal</option>
+                      <option value="Software & AI Engineering" className="bg-white dark:bg-slate-900">Software &amp; AI Engineering</option>
+                      <option value="Data Science & Analytics" className="bg-white dark:bg-slate-900">Data Science &amp; Analytics</option>
+                      <option value="Cyber Security & Cloud" className="bg-white dark:bg-slate-900">Cyber Security &amp; Cloud</option>
+                      <option value="Core Sciences & Research" className="bg-white dark:bg-slate-900">Core Sciences &amp; Research</option>
+                      <option value="Competitive Exams (GATE / NET / JEE)" className="bg-white dark:bg-slate-900">
                         Competitive Exams (GATE / NET / JEE)
                       </option>
-                      <option value="Career Transition / Job Readiness">
+                      <option value="Career Transition / Job Readiness" className="bg-white dark:bg-slate-900">
                         Career Transition / Job Readiness
                       </option>
                     </select>
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">How Did You Hear About Us?</label>
+                  <OutlinedField label="How Did You Hear About Us?" accentColor="cyan">
                     <select
                       value={referralSource}
                       onChange={(e) => setReferralSource(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs bg-transparent"
                     >
-                      <option value="">Select Discovery Channel</option>
-                      <option value="Friend / Student Referral">Friend / Student Referral</option>
-                      <option value="YouTube Channel">YouTube Channel</option>
-                      <option value="LinkedIn / Instagram">LinkedIn / Instagram</option>
-                      <option value="Google Search">Google Search</option>
-                      <option value="College Seminar / Workshop">College Seminar / Workshop</option>
+                      <option value="" className="bg-white dark:bg-slate-900">Select Discovery Channel</option>
+                      <option value="Friend / Student Referral" className="bg-white dark:bg-slate-900">Friend / Student Referral</option>
+                      <option value="YouTube Channel" className="bg-white dark:bg-slate-900">YouTube Channel</option>
+                      <option value="LinkedIn / Instagram" className="bg-white dark:bg-slate-900">LinkedIn / Instagram</option>
+                      <option value="Google Search" className="bg-white dark:bg-slate-900">Google Search</option>
+                      <option value="College Seminar / Workshop" className="bg-white dark:bg-slate-900">College Seminar / Workshop</option>
                     </select>
-                  </div>
+                  </OutlinedField>
 
-                  <div>
-                    <label className="block font-semibold mb-1">Parent / Guardian Name</label>
+                  <OutlinedField label="Parent / Guardian Name" accentColor="cyan">
                     <input
                       type="text"
                       value={guardianName}
                       onChange={(e) => setGuardianName(e.target.value)}
                       placeholder="Parent / Guardian Name"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                      className="outlined-input text-xs"
                     />
-                  </div>
+                  </OutlinedField>
 
                   <div>
                     <label className="block font-semibold mb-1">Parent / Guardian Phone</label>
