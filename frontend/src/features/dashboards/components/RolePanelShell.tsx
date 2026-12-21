@@ -106,13 +106,6 @@ export function RolePanelShell({
       ? authProfile.email
       : operatorSubtitle;
 
-  const cleanHeaderTitle =
-    role === "STUDENT"
-      ? resolvedHeaderTitle
-          .replace(/\s*\([^)]*\)/g, "")
-          .replace(/\s*—\s*Learning & Finance Telemetry/i, "")
-      : resolvedHeaderTitle;
-
   const flatNavItems = useMemo(
     () =>
       sections.flatMap((sec) =>
@@ -123,6 +116,26 @@ export function RolePanelShell({
       ),
     [sections],
   );
+
+  const activeNavLabel = useMemo(() => {
+    const currentQueryClean = currentSearch.replace(/^\?/, "");
+    const exactMatch = flatNavItems.find((item) => {
+      const [baseHref, itemQuery] = item.href.split("?");
+      if (baseHref !== pathname) return false;
+      if (itemQuery) return currentQueryClean === itemQuery;
+      return !flatNavItems.some((sib) => {
+        const [sibBase, sibQ] = sib.href.split("?");
+        return sibBase === baseHref && sibQ && sibQ === currentQueryClean;
+      });
+    });
+    return exactMatch?.label || null;
+  }, [flatNavItems, pathname, currentSearch]);
+
+  const cleanHeaderTitle =
+    activeNavLabel ||
+    resolvedHeaderTitle
+      .replace(/\s*\([^)]*\)/g, "")
+      .replace(/\s*—\s*Learning & Finance Telemetry/i, "");
 
   const filteredNavItems = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();

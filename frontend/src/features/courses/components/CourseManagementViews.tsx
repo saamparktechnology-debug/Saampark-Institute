@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { RolePanelShell } from "@/features/dashboards/components/RolePanelShell";
+import { OutlinedField } from "@/components/ui/OutlinedField";
 import {
   useActiveTeachersQuery,
   useAssignTeacherMutation,
@@ -241,23 +242,72 @@ export function AdminCoursesView() {
     },
   });
 
+  const [activeTab, setActiveTab] = useState<"COURSES" | "CREATE" | "CATEGORIES">("COURSES");
+
   return (
     <RolePanelShell
       role="ADMIN"
-      operatorName="Admin Course Architect"
-      operatorSubtitle="Platform-Wide Scope"
-      headerTitle="Categories, Courses, Multi-Teacher & Installment Plans"
+      operatorName="Course Administration"
+      operatorSubtitle="Catalog & Curriculum"
+      headerTitle="Courses & Categories"
     >
-      <div className="space-y-6">
-        {/* STEP 1: CREATE COURSE CATEGORY UI */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
+      <div className="space-y-5">
+        {/* Clean Tab Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-sm">
+            <button
+              type="button"
+              onClick={() => setActiveTab("COURSES")}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeTab === "COURSES"
+                  ? "bg-gradient-to-r from-cyan-500 to-emerald-500 text-white shadow"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              All Courses ({coursesData?.items.length ?? 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("CREATE")}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                activeTab === "CREATE"
+                  ? "bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" /> New Course
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("CATEGORIES")}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                activeTab === "CATEGORIES"
+                  ? "bg-gradient-to-r from-violet-500 to-cyan-500 text-white shadow"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              <FolderPlus className="w-3.5 h-3.5" /> Categories ({categories.length})
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] flex items-center gap-1.5 btn-3d cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          </button>
+        </div>
+
+        {/* TAB 1: COURSE CATEGORIES */}
+        {activeTab === "CATEGORIES" && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-6 card-3d">
           <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-            <FolderPlus className="w-4 h-4 text-cyan-500" /> 1. Course
-            Categories
+            <FolderPlus className="w-4 h-4 text-cyan-500" /> Course Categories
           </h2>
           <p className="text-xs text-slate-500 mb-4">
-            Create a category first so courses can be organized in the catalog.
-            Active categories: <strong>{categories.length}</strong>
+            Organize your courses into clear subject categories. Active categories:{" "}
+            <strong>{categories.length}</strong>
           </p>
 
           <form
@@ -266,18 +316,20 @@ export function AdminCoursesView() {
                 onSuccess: () => categoryForm.reset(),
               }),
             )}
-            className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4"
+            className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4 items-end"
           >
             <div>
-              <input
-                type="text"
-                placeholder="Category Name (e.g. Data Science)"
-                {...categoryForm.register("name", {
-                  onChange: (e) =>
-                    categoryForm.setValue("slug", slugifyTitle(e.target.value)),
-                })}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              />
+              <OutlinedField label="Category Name" accentColor="cyan">
+                <input
+                  type="text"
+                  placeholder="e.g. Data Science"
+                  {...categoryForm.register("name", {
+                    onChange: (e) =>
+                      categoryForm.setValue("slug", slugifyTitle(e.target.value)),
+                  })}
+                  className="outlined-input text-xs"
+                />
+              </OutlinedField>
               {categoryForm.formState.errors.name && (
                 <p className="text-[11px] text-rose-500 mt-1">
                   {categoryForm.formState.errors.name.message}
@@ -286,12 +338,14 @@ export function AdminCoursesView() {
             </div>
 
             <div>
-              <input
-                type="text"
-                placeholder="Slug (e.g. data-science)"
-                {...categoryForm.register("slug")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              />
+              <OutlinedField label="URL Slug" accentColor="cyan">
+                <input
+                  type="text"
+                  placeholder="e.g. data-science"
+                  {...categoryForm.register("slug")}
+                  className="outlined-input text-xs font-mono"
+                />
+              </OutlinedField>
               {categoryForm.formState.errors.slug && (
                 <p className="text-[11px] text-rose-500 mt-1">
                   {categoryForm.formState.errors.slug.message}
@@ -299,48 +353,52 @@ export function AdminCoursesView() {
               )}
             </div>
 
-            <div>
+            <OutlinedField label="Description (Optional)" accentColor="cyan">
               <input
                 type="text"
-                placeholder="Description (optional)"
+                placeholder="Brief category summary"
                 {...categoryForm.register("description")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                className="outlined-input text-xs"
               />
-            </div>
+            </OutlinedField>
 
             <button
               type="submit"
               disabled={createCategoryMutation.isPending}
-              className="py-2 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-500 to-emerald-500"
+              className="py-3 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-500 to-emerald-500 btn-3d cursor-pointer"
             >
               {createCategoryMutation.isPending
-                ? "Creating Category..."
+                ? "Creating..."
                 : "+ Create Category"}
             </button>
           </form>
 
           {categories.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-              {categories.map((cat) => (
-                <span
-                  key={cat.id}
-                  className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
-                >
-                  {cat.name} ({cat.courseCount ?? 0} courses)
-                </span>
-              ))}
+            <div className="flex flex-wrap gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+              {categories.map((cat) => {
+                const count = cat.courseCount ?? 0;
+                return (
+                  <span
+                    key={cat.id}
+                    className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                  >
+                    {cat.name} ({count} {count === 1 ? "course" : "courses"})
+                  </span>
+                );
+              })}
             </div>
           )}
         </div>
+        )}
 
-        {/* STEP 2: CREATE COURSE UI */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
+        {/* TAB 2: CREATE COURSE */}
+        {activeTab === "CREATE" && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-6 card-3d">
           <h2 className="text-sm font-bold mb-1 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-emerald-500" /> 2. Create New Course
+            <Plus className="w-4 h-4 text-emerald-500" /> Create New Course
           </h2>
           <p className="text-xs text-slate-500 mb-4">
-            Creates the course in `DRAFT` status along with an automatic `FULL`
-            payment plan template.
+            New courses start as drafts with a default full-payment plan ready for configuration.
           </p>
 
           <form
@@ -348,29 +406,31 @@ export function AdminCoursesView() {
               createCourseMutation.mutate(
                 { ...vals, ...(newCourseCover || {}) },
                 {
-                  onSuccess: () => courseForm.reset(),
+                  onSuccess: () => {
+                    courseForm.reset();
+                    setActiveTab("COURSES");
+                  },
                 },
               ),
             )}
             className="grid grid-cols-1 md:grid-cols-3 gap-4"
           >
             <div>
-              <label className="block text-xs font-semibold mb-1">
-                Category
-              </label>
-              <select
-                {...courseForm.register("categoryId")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              >
-                <option value="">
-                  {catsLoading ? "Loading categories..." : "Select Category"}
-                </option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
+              <OutlinedField label="Category" accentColor="emerald">
+                <select
+                  {...courseForm.register("categoryId")}
+                  className="outlined-input text-xs bg-transparent"
+                >
+                  <option value="" className="bg-white dark:bg-slate-900">
+                    {catsLoading ? "Loading categories..." : "Select Category"}
                   </option>
-                ))}
-              </select>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id} className="bg-white dark:bg-slate-900">
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </OutlinedField>
               {courseForm.formState.errors.categoryId && (
                 <p className="text-[11px] text-rose-500 mt-1">
                   {courseForm.formState.errors.categoryId.message}
@@ -378,105 +438,89 @@ export function AdminCoursesView() {
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Course Code
-              </label>
+            <OutlinedField label="Course Code" accentColor="emerald">
               <input
                 type="text"
                 placeholder="e.g. PHYS-402"
                 {...courseForm.register("code")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                className="outlined-input text-xs font-mono"
               />
-            </div>
+            </OutlinedField>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Base Price (INR ₹)
-              </label>
+            <OutlinedField label="Base Price (INR ₹)" accentColor="emerald">
               <input
                 type="number"
                 step="0.01"
                 {...courseForm.register("basePrice")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                className="outlined-input text-xs font-mono"
               />
-            </div>
+            </OutlinedField>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold mb-1">
-                Course Title
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Relativistic Electrodynamics"
-                {...courseForm.register("title", {
-                  onChange: (e) =>
-                    courseForm.setValue("slug", slugifyTitle(e.target.value)),
-                })}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              />
+              <OutlinedField label="Course Title" accentColor="emerald">
+                <input
+                  type="text"
+                  placeholder="e.g. Relativistic Electrodynamics"
+                  {...courseForm.register("title", {
+                    onChange: (e) =>
+                      courseForm.setValue("slug", slugifyTitle(e.target.value)),
+                  })}
+                  className="outlined-input text-xs"
+                />
+              </OutlinedField>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                URL Slug
-              </label>
+            <OutlinedField label="URL Slug" accentColor="emerald">
               <input
                 type="text"
                 placeholder="relativistic-electrodynamics"
                 {...courseForm.register("slug")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                className="outlined-input text-xs font-mono"
               />
+            </OutlinedField>
+
+            <div className="md:col-span-3">
+              <OutlinedField label="Short Description" accentColor="emerald">
+                <input
+                  type="text"
+                  placeholder="1-sentence summary shown on course cards"
+                  {...courseForm.register("shortDescription")}
+                  className="outlined-input text-xs"
+                />
+              </OutlinedField>
             </div>
 
             <div className="md:col-span-3">
-              <label className="block text-xs font-semibold mb-1">
-                Short Description
-              </label>
-              <input
-                type="text"
-                placeholder="1-sentence summary shown on course cards"
-                {...courseForm.register("shortDescription")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              />
+              <OutlinedField label="Full Syllabus Description" accentColor="emerald">
+                <textarea
+                  rows={2}
+                  placeholder="Detailed course overview and learning outcomes..."
+                  {...courseForm.register("description")}
+                  className="outlined-input text-xs resize-y"
+                />
+              </OutlinedField>
             </div>
 
-            <div className="md:col-span-3">
-              <label className="block text-xs font-semibold mb-1">
-                Full Syllabus Description
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Detailed course overview and learning outcomes..."
-                {...courseForm.register("description")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">Level</label>
+            <OutlinedField label="Level" accentColor="emerald">
               <select
                 {...courseForm.register("level")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                className="outlined-input text-xs bg-transparent"
               >
                 {COURSE_LEVEL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
+                  <option key={opt.value} value={opt.value} className="bg-white dark:bg-slate-900">
                     {opt.label}
                   </option>
                 ))}
               </select>
-            </div>
+            </OutlinedField>
 
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Min Attendance %
-              </label>
+            <OutlinedField label="Min Attendance %" accentColor="emerald">
               <input
                 type="number"
                 {...courseForm.register("minAttendancePercent")}
-                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700"
+                className="outlined-input text-xs font-mono"
               />
-            </div>
+            </OutlinedField>
 
             <div className="md:col-span-2">
               <CourseCoverUploadInput
@@ -489,7 +533,7 @@ export function AdminCoursesView() {
               <button
                 type="submit"
                 disabled={createCourseMutation.isPending}
-                className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-cyan-500"
+                className="w-full py-3 px-4 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-cyan-500 btn-3d cursor-pointer"
               >
                 {createCourseMutation.isPending
                   ? "Saving Course..."
@@ -498,17 +542,19 @@ export function AdminCoursesView() {
             </div>
           </form>
         </div>
+        )}
 
-        {/* STEP 3: COURSES DIRECTORY + CONFIGURE DRAWER TRIGGER */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 shadow-sm">
+        {/* TAB 3 (DEFAULT): COURSES DIRECTORY */}
+        {activeTab === "COURSES" && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 sm:p-6 card-3d">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold">3. Database Courses</h2>
+            <h2 className="text-sm font-bold">Course Catalog</h2>
             <button
               type="button"
-              onClick={() => void refetch()}
-              className="px-3 py-1.5 rounded-xl text-xs border border-slate-200 dark:border-slate-700 flex items-center gap-1"
+              onClick={() => setActiveTab("CREATE")}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-cyan-500 btn-3d flex items-center gap-1 cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+              <Plus className="w-3.5 h-3.5" /> New Course
             </button>
           </div>
 
@@ -524,7 +570,7 @@ export function AdminCoursesView() {
           )}
 
           {coursesData && coursesData.items.length > 0 && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {coursesData.items.map((course) => (
                 <div
                   key={course.id}
@@ -532,48 +578,48 @@ export function AdminCoursesView() {
                     selectedCourseId === course.id
                       ? "border-cyan-500 bg-cyan-500/5"
                       : "border-slate-200 dark:border-slate-800"
-                  } flex flex-col md:flex-row md:items-center justify-between gap-4`}
+                  } flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0`}
                 >
-                  <div className="flex items-start gap-4">
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     <CourseCoverImage
                       thumbnailUrl={course.thumbnailUrl}
                       title={course.title}
                       code={course.code}
-                      className="w-24 h-16 rounded-xl shrink-0"
+                      className="w-20 sm:w-24 h-16 rounded-xl shrink-0"
                     />
-                    <div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 text-[11px] font-mono font-bold">
-                        {course.code}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[11px] font-bold">
-                        {course.status}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {course.category.name}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-bold mt-1">{course.title}</h3>
-                    <p className="text-xs text-slate-500">
-                      {course.shortDescription}
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Assigned Teachers:{" "}
-                      {course.assignedTeachers.length === 0
-                        ? "None assigned"
-                        : course.assignedTeachers
-                            .map(
-                              (t) =>
-                                `${t.fullName} (${t.assignmentRole} • ${t.revenueSharePercent}%)`,
-                            )
-                            .join(", ")}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 text-[11px] font-mono font-bold">
+                          {course.code}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
+                          {course.status}
+                        </span>
+                        <span className="text-xs text-slate-500 truncate">
+                          {course.category.name}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-bold mt-1 break-words">{course.title}</h3>
+                      <p className="text-xs text-slate-500 break-words line-clamp-2">
+                        {course.shortDescription}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-1 break-words">
+                        Assigned Teachers:{" "}
+                        {course.assignedTeachers.length === 0
+                          ? "None assigned"
+                          : course.assignedTeachers
+                              .map(
+                                (t) =>
+                                  `${t.fullName} (${t.assignmentRole} • ${t.revenueSharePercent}%)`,
+                              )
+                              .join(", ")}
+                      </p>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <span className="text-sm font-extrabold mr-2">
-                      ₹{course.basePrice}
+                    <span className="text-sm font-extrabold mr-1">
+                      ₹{Number(course.basePrice).toLocaleString("en-IN")}
                     </span>
                     <QuickChangeCoverButton
                       isUploading={updateCoverMutation.isPending}
@@ -587,7 +633,7 @@ export function AdminCoursesView() {
                     <button
                       type="button"
                       onClick={() => setSelectedCourseId(course.id)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-600 text-white"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-600 text-white btn-3d cursor-pointer"
                     >
                       Configure Course
                     </button>
@@ -600,7 +646,7 @@ export function AdminCoursesView() {
                             status: "PUBLISHED",
                           })
                         }
-                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white"
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white btn-3d cursor-pointer"
                       >
                         Publish
                       </button>
@@ -611,6 +657,7 @@ export function AdminCoursesView() {
             </div>
           )}
         </div>
+        )}
 
         {/* STEP 4: SELECTED COURSE CONFIGURATION WORKSPACE (TEACHERS, INSTALLMENT PLANS, SECTIONS/LESSONS, FILE UPLOADS) */}
         {selectedCourseDetail && (
