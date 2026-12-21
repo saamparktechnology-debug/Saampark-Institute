@@ -42,18 +42,23 @@ export default function HomePage() {
           backgroundImage: "url('/images/login-bg.jpg')",
           backgroundSize: 'cover',
           backgroundPosition: 'center',
+          filter: isDark ? 'none' : 'brightness(1.55) contrast(0.92) saturate(1.45)',
         }}
         className="pointer-events-none fixed inset-0 animate-bg-drift"
       />
       {/* Animated Liquid Aurora Orbs */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full bg-violet-500/25 blur-3xl animate-aurora-float"
+        className={`pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full blur-3xl animate-aurora-float ${
+          isDark ? 'bg-violet-500/25' : 'bg-violet-400/45'
+        }`}
       />
       <div
         aria-hidden="true"
         style={{ animationDelay: '-3s' }}
-        className="pointer-events-none fixed -bottom-24 -right-24 w-96 h-96 rounded-full bg-cyan-400/25 blur-3xl animate-aurora-float"
+        className={`pointer-events-none fixed -bottom-24 -right-24 w-96 h-96 rounded-full blur-3xl animate-aurora-float ${
+          isDark ? 'bg-cyan-400/25' : 'bg-cyan-300/50'
+        }`}
       />
       {/* Contrast-balancing Scrim */}
       <div
@@ -61,7 +66,7 @@ export default function HomePage() {
         className={`pointer-events-none fixed inset-0 transition-colors duration-300 ${
           isDark
             ? 'bg-gradient-to-br from-[#060913]/62 via-[#0B1120]/38 to-[#060913]/68'
-            : 'bg-gradient-to-br from-sky-100/20 via-white/10 to-violet-100/20'
+            : 'bg-gradient-to-br from-white/35 via-sky-50/25 to-violet-100/30'
         }`}
       />
 
