@@ -85,6 +85,18 @@ export function RolePanelShell({
     setMobileMenuOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (mobileMenuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenuOpen]);
+
   const resolvedOperatorName =
     authProfile && authProfile.role === role
       ? authProfile.fullName
@@ -132,7 +144,7 @@ export function RolePanelShell({
         backgroundColor: isDark ? "#090D16" : "#F8FAFC",
         color: isDark ? "#F8FAFC" : "#0F172A",
       }}
-      className="min-h-screen lg:h-screen lg:overflow-hidden w-full flex overflow-x-clip argon-shell-bg transition-colors duration-300"
+      className="min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden w-full flex overflow-x-clip argon-shell-bg transition-colors duration-300"
     >
       {/* Mobile Backdrop */}
       {mobileMenuOpen && (
@@ -149,10 +161,12 @@ export function RolePanelShell({
           backgroundColor: isDark ? "#0D1322" : "#FFFFFF",
           borderColor: isDark ? "#1E293B" : "#E2E8F0",
         }}
-        className={`fixed inset-y-0 left-0 z-50 w-72 ${
+        className={`fixed inset-y-0 left-0 z-50 h-[100dvh] w-72 ${
           sidebarCollapsed ? "lg:w-[76px]" : "lg:w-64"
-        } lg:static lg:h-screen shrink-0 border-r argon-sidebar-bg backdrop-blur-xl flex flex-col justify-between p-3.5 transition-all duration-200 ease-out shadow-2xl lg:shadow-none ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        } lg:static lg:h-full shrink-0 border-r argon-sidebar-bg flex flex-col justify-between p-3.5 transition-[transform,width] duration-200 ease-out will-change-transform shadow-2xl lg:shadow-none ${
+          mobileMenuOpen
+            ? "translate-x-0 pointer-events-auto"
+            : "-translate-x-full pointer-events-none lg:translate-x-0 lg:pointer-events-auto"
         }`}
       >
         <div className="min-h-0 flex flex-col flex-1">
@@ -217,7 +231,7 @@ export function RolePanelShell({
             </button>
           )}
 
-          <nav className="space-y-4 overflow-y-auto flex-1 pr-1">
+          <nav className="space-y-4 overflow-y-auto overscroll-contain flex-1 pr-1">
             {sections.map((sec) => (
               <div key={sec.heading}>
                 <p
@@ -340,8 +354,8 @@ export function RolePanelShell({
         </div>
       </aside>
 
-      {/* Main Content Area (Locked Header + Independent Scrollable Body) */}
-      <div className="flex-1 flex flex-col min-w-0 lg:h-screen lg:overflow-hidden">
+      {/* Main Content Area (Locked Header + Independent Scrollable Body on Desktop) */}
+      <div className="flex-1 flex flex-col min-w-0 lg:h-[100dvh] lg:overflow-hidden">
         <header
           style={{
             backgroundColor: isDark
@@ -643,7 +657,7 @@ export function RolePanelShell({
           </div>
         </header>
 
-        <main className="flex-1 w-full min-w-0 p-3.5 sm:p-6 overflow-x-hidden overflow-y-auto">{children}</main>
+        <main className="flex-1 w-full min-w-0 p-3.5 sm:p-6 lg:overflow-y-auto overflow-x-clip">{children}</main>
       </div>
     </div>
   );
