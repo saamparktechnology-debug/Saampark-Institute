@@ -22,6 +22,40 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Users,
+  UserCheck,
+  GraduationCap,
+  Headphones,
+  ShieldCheck,
+  UserPlus,
+  Video,
+  Film,
+  CreditCard,
+  Gift,
+  Wallet,
+  Award,
+  BarChart3,
+  Settings,
+  FileClock,
+  Calendar,
+  FileDown,
+  FolderOpen,
+  TrendingUp,
+  Bot,
+  MessageCircleQuestion,
+  ClipboardList,
+  CheckSquare,
+  FileSpreadsheet,
+  Trophy,
+  QrCode,
+  NotebookPen,
+  HelpCircle,
+  Database,
+  Ticket,
+  Inbox,
+  StickyNote,
+  History,
+  AlertTriangle,
 } from "lucide-react";
 import { RolePanelType } from "@/features/auth/types/auth.types";
 import { ROLE_PORTAL_CONFIG } from "@/features/auth/auth.constant";
@@ -45,6 +79,109 @@ interface RolePanelShellProps {
   title?: string;
   activeKey?: string;
   children: React.ReactNode;
+}
+
+function getSidebarNavIcon(key: string): React.ReactNode {
+  const cls = "w-4 h-4 shrink-0";
+  switch (key) {
+    case "dashboard":
+      return <LayoutDashboard className={cls} />;
+    case "users":
+      return <Users className={cls} />;
+    case "teachers":
+    case "teacher-queries":
+      return <UserCheck className={cls} />;
+    case "students":
+    case "my-students":
+    case "student-queries":
+      return <GraduationCap className={cls} />;
+    case "support-team":
+    case "support":
+      return <Headphones className={cls} />;
+    case "roles":
+      return <ShieldCheck className={cls} />;
+    case "courses":
+    case "my-courses":
+    case "my-classes":
+    case "course-issues":
+      return <BookOpen className={cls} />;
+    case "enrollments":
+    case "enrollment-issues":
+      return <UserPlus className={cls} />;
+    case "live-classes":
+    case "live-class-issues":
+      return <Video className={cls} />;
+    case "recorded-classes":
+      return <Film className={cls} />;
+    case "payments":
+    case "payment-issues":
+    case "payment-history":
+    case "installments":
+      return <CreditCard className={cls} />;
+    case "referrals":
+      return <Gift className={cls} />;
+    case "wallets":
+    case "wallet":
+    case "payouts":
+      return <Wallet className={cls} />;
+    case "certificates":
+      return <Award className={cls} />;
+    case "reports":
+    case "resolution-reports":
+      return <BarChart3 className={cls} />;
+    case "settings":
+    case "profile":
+      return <Settings className={cls} />;
+    case "audit-logs":
+      return <FileClock className={cls} />;
+    case "calendar":
+    case "class-schedule":
+      return <Calendar className={cls} />;
+    case "pdf-downloads":
+      return <FileDown className={cls} />;
+    case "materials":
+      return <FolderOpen className={cls} />;
+    case "performance":
+    case "student-performance":
+    case "my-performance":
+      return <TrendingUp className={cls} />;
+    case "ai-doubts":
+      return <Bot className={cls} />;
+    case "doubts":
+      return <MessageCircleQuestion className={cls} />;
+    case "assignments":
+      return <ClipboardList className={cls} />;
+    case "assignment-evaluation":
+      return <CheckSquare className={cls} />;
+    case "examinations":
+    case "exams":
+      return <FileSpreadsheet className={cls} />;
+    case "results":
+      return <Trophy className={cls} />;
+    case "attendance":
+    case "attendance-code":
+      return <QrCode className={cls} />;
+    case "notifications":
+      return <Bell className={cls} />;
+    case "lesson-planner":
+      return <NotebookPen className={cls} />;
+    case "question-bank":
+      return <HelpCircle className={cls} />;
+    case "master-data":
+      return <Database className={cls} />;
+    case "ticket-management":
+      return <Ticket className={cls} />;
+    case "ticket-assignment":
+      return <Inbox className={cls} />;
+    case "internal-notes":
+      return <StickyNote className={cls} />;
+    case "communication-history":
+      return <History className={cls} />;
+    case "escalations":
+      return <AlertTriangle className={cls} />;
+    default:
+      return <LayoutDashboard className={cls} />;
+  }
 }
 
 export function RolePanelShell({
@@ -297,12 +434,8 @@ export function RolePanelShell({
                               : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         }`}
                       >
-                        <span className="flex items-center gap-2 truncate">
-                          {role === "STUDENT" ? (
-                            <BookOpen className="w-4 h-4 shrink-0" />
-                          ) : (
-                            <LayoutDashboard className="w-4 h-4 shrink-0" />
-                          )}
+                        <span className="flex items-center gap-2.5 truncate">
+                          {getSidebarNavIcon(item.key)}
                           <span className={`truncate ${sidebarCollapsed ? "lg:hidden" : ""}`}>
                             {item.label}
                           </span>
