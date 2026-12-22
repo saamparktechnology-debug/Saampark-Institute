@@ -236,6 +236,7 @@ html[data-theme="dark"] .card-3d:hover {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 0;
   pointer-events: none;
   background: linear-gradient(
     125deg,
@@ -244,6 +245,11 @@ html[data-theme="dark"] .card-3d:hover {
     transparent 55%,
     rgba(56, 189, 248, 0.14) 100%
   );
+}
+
+.liquid-glass > * {
+  position: relative;
+  z-index: 1;
 }
 
 html.dark .liquid-glass,
