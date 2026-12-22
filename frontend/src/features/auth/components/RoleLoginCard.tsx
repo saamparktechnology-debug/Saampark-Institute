@@ -339,8 +339,8 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
             {meta.badgeLabel}
           </div>
 
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2">{meta.portalTitle}</h1>
-          <p className="text-sm font-medium text-slate-800 dark:text-slate-200 mb-5">{meta.portalSubtitle}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white mb-1.5">{meta.portalTitle}</h1>
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-5">{meta.portalSubtitle}</p>
 
           {/* Top Mode Switcher: Password Login / Student Sign Up / Forgot Password & OTP Login */}
           <div
@@ -469,7 +469,7 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
                       setOtpMode('PASSWORD_RESET');
                       setAuthTab('FORGOT_OR_OTP');
                     }}
-                    className="text-xs font-bold text-cyan-700 dark:text-cyan-400 hover:underline cursor-pointer"
+                    className="text-xs font-bold text-indigo-800 dark:text-cyan-400 hover:underline cursor-pointer"
                   >
                     Forgot Password / Login via OTP?
                   </button>
@@ -792,13 +792,13 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
           )}
 
           <div
-            style={{ borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)' }}
-            className="mt-6 pt-5 border-t flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-200"
+            style={{ borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.15)' }}
+            className="mt-6 pt-5 border-t flex flex-wrap items-center justify-between gap-2 text-xs text-slate-900 dark:text-slate-200"
           >
-            <span>Secure Role-Based Session</span>
+            <span className="font-semibold">Secure Role-Based Session</span>
             <Link
               href={meta.dashboardPath}
-              className="font-semibold text-violet-700 dark:text-violet-300 hover:underline whitespace-nowrap"
+              className="font-bold text-violet-900 dark:text-violet-300 hover:underline whitespace-nowrap"
             >
               Open {meta.role} Dashboard →
             </Link>

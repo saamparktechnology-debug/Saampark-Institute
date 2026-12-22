@@ -36,9 +36,9 @@ export function OutlinedField({
 }: OutlinedFieldProps) {
   return (
     <fieldset
-      className={`group relative rounded-xl border border-slate-400/80 dark:border-slate-600/80 bg-white/92 dark:bg-slate-950/75 px-3 pb-2 pt-0.5 transition-all ${ACCENT_CLASSES[accentColor]} ${className}`}
+      className={`group relative rounded-xl border border-slate-400/90 dark:border-slate-600/80 bg-white/95 dark:bg-slate-950/80 px-3 pb-2 pt-0.5 transition-all ${ACCENT_CLASSES[accentColor]} ${className}`}
     >
-      <legend className="px-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 transition-colors">
+      <legend className="px-1.5 rounded bg-white/90 dark:bg-slate-950/90 text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 transition-colors">
         {label}
       </legend>
       <div className="flex items-center gap-2 min-w-0">
