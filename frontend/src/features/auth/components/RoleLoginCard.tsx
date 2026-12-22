@@ -36,6 +36,13 @@ import { useTheme } from '@/providers/AppProviders';
 import { OutlinedField } from '@/components/ui/OutlinedField';
 import { SaamparkLogo } from '@/components/ui/SaamparkLogo';
 
+const ROLE_BG_IMAGES: Record<RolePanelType, string> = {
+  STUDENT: '/images/student-bg.jpg',
+  TEACHER: '/images/teacher-bg.jpg',
+  ADMIN: '/images/admin-bg.jpg',
+  SUPPORT: '/images/support-bg.jpg',
+};
+
 const loginFormSchema = z.object({
   email: z.string().trim().email('Please enter a valid institutional email'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
@@ -220,38 +227,21 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
       }}
       className="relative min-h-screen flex flex-col justify-between transition-colors duration-300 p-5 sm:p-6 overflow-hidden"
     >
-      {/* Animated Background Image Layer */}
+      {/* Animated Role-Specific Background Image Layer */}
       <div
         aria-hidden="true"
         style={{
-          backgroundImage: "url('/images/login-bg.jpg')",
+          backgroundImage: `url('${ROLE_BG_IMAGES[rolePanel]}')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
-          filter: isDark ? 'none' : 'brightness(1.55) contrast(0.92) saturate(1.45)',
         }}
         className="pointer-events-none fixed inset-0 animate-bg-drift"
       />
-      {/* Animated Liquid Aurora Orbs */}
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none fixed -top-24 -left-24 w-96 h-96 rounded-full blur-3xl animate-aurora-float ${
-          isDark ? 'bg-violet-500/25' : 'bg-violet-400/45'
-        }`}
-      />
-      <div
-        aria-hidden="true"
-        style={{ animationDelay: '-7s' }}
-        className={`pointer-events-none fixed -bottom-24 -right-24 w-96 h-96 rounded-full blur-3xl animate-aurora-float ${
-          isDark ? 'bg-cyan-400/25' : 'bg-cyan-300/50'
-        }`}
-      />
-      {/* Contrast-balancing Scrim (keeps animated bg vivid in both Light and Dark modes) */}
+      {/* Subtle Scrim (keeps background sharp & un-frosted in both Light and Dark modes) */}
       <div
         aria-hidden="true"
         className={`pointer-events-none fixed inset-0 transition-colors duration-300 ${
-          isDark
-            ? 'bg-gradient-to-br from-[#060913]/62 via-[#0B1120]/38 to-[#060913]/68'
-            : 'bg-gradient-to-br from-white/35 via-sky-50/25 to-violet-100/30'
+          isDark ? 'bg-[#060913]/50' : 'bg-slate-900/12'
         }`}
       />
       <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between gap-3">
