@@ -18,6 +18,30 @@ function formatShortLabel(label: string, max = 12): string {
   return `${clean.slice(0, max - 1)}…`;
 }
 
+function buildSmoothCurvePath(pts: Array<{ x: number; y: number }>): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M ${pts[0].x},${pts[0].y}`;
+  let d = `M ${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i];
+    const p1 = pts[i + 1];
+    const cx = (p0.x + p1.x) / 2;
+    d += ` C ${cx},${p0.y} ${cx},${p1.y} ${p1.x},${p1.y}`;
+  }
+  return d;
+}
+
+function buildSmoothAreaPath(
+  pts: Array<{ x: number; y: number }>,
+  baselineY: number
+): string {
+  if (pts.length === 0) return '';
+  const curve = buildSmoothCurvePath(pts);
+  const last = pts[pts.length - 1];
+  const first = pts[0];
+  return `${curve} L ${last.x},${baselineY} L ${first.x},${baselineY} Z`;
+}
+
 export function ChartCardShell({
   title,
   subtitle,
@@ -115,15 +139,25 @@ export function SvgLineChart({
     return { ...d, x, y, y2 };
   });
 
-  const primaryPoints = coords.map((c) => `${c.x},${c.y}`).join(' ');
-  const secondaryPoints = coords
+  const primaryPts = coords.map((c) => ({ x: c.x, y: c.y }));
+  const primaryPath = buildSmoothCurvePath(primaryPts);
+  const primaryAreaPath = buildSmoothAreaPath(primaryPts, height - padY);
+  const secondaryPts = coords
     .filter((c) => c.y2 !== null)
-    .map((c) => `${c.x},${c.y2}`)
-    .join(' ');
+    .map((c) => ({ x: c.x, y: c.y2 as number }));
+  const secondaryPath = buildSmoothCurvePath(secondaryPts);
+  const lineGradId = `line3d_${lineColor.replace(/[^a-zA-Z0-9]/g, '')}`;
 
   return (
     <div className="space-y-2">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-hidden">
+        <defs>
+          <linearGradient id={lineGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={lineColor} stopOpacity="0.34" />
+            <stop offset="100%" stopColor={lineColor} stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
         {[0.25, 0.5, 0.75, 1].map((ratio) => {
           const y = height - padY - ratio * (height - padY * 2);
           return (
@@ -142,34 +176,48 @@ export function SvgLineChart({
                 fill={isDark ? '#94A3B8' : '#64748B'}
                 className="text-[9px] font-mono"
               >
-                {Math.round(maxVal * ratio)}
+                {Math.round(maxVal * ratio).toLocaleString('en-IN')}
                 {unitSuffix}
               </text>
             </g>
           );
         })}
 
-        {secondaryPoints && (
-          <polyline
+        <path d={primaryAreaPath} fill={`url(#${lineGradId})`} />
+
+        {secondaryPath && (
+          <path
+            d={secondaryPath}
             fill="none"
             stroke={secondaryColor}
             strokeWidth="2"
             strokeDasharray="5 4"
-            points={secondaryPoints}
           />
         )}
 
-        <polyline
+        {/* 3D Depth Shadow Ribbon */}
+        <path
+          d={primaryPath}
+          transform="translate(0, 5)"
           fill="none"
           stroke={lineColor}
-          strokeWidth="3"
+          strokeOpacity="0.22"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+
+        <path
+          d={primaryPath}
+          fill="none"
+          stroke={lineColor}
+          strokeWidth="3.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          points={primaryPoints}
         />
 
         {coords.map((c, idx) => (
           <g key={`${c.label}-${idx}`}>
+            <circle cx={c.x} cy={c.y} r="8" fill={lineColor} fillOpacity="0.18" />
             <circle
               cx={c.x}
               cy={c.y}
@@ -178,14 +226,15 @@ export function SvgLineChart({
               stroke={isDark ? '#0F172A' : '#FFFFFF'}
               strokeWidth="2"
             />
+            <circle cx={c.x - 1.2} cy={c.y - 1.2} r="1.2" fill="#FFFFFF" fillOpacity="0.85" />
             <text
               x={c.x}
-              y={c.y - 8}
+              y={c.y - 10}
               textAnchor="middle"
               fill={isDark ? '#E2E8F0' : '#0F172A'}
               className="text-[9px] font-bold font-mono"
             >
-              {c.primary}
+              {c.primary.toLocaleString('en-IN')}
               {unitSuffix}
             </text>
             <text
@@ -244,40 +293,84 @@ export function SvgAreaChart({
     return { ...d, x, y };
   });
 
-  const linePts = coords.map((c) => `${c.x},${c.y}`).join(' ');
-  const areaPts = `${coords[0].x},${height - padY} ${linePts} ${
-    coords[coords.length - 1].x
-  },${height - padY}`;
+  const pts = coords.map((c) => ({ x: c.x, y: c.y }));
+  const linePath = buildSmoothCurvePath(pts);
+  const areaPath = buildSmoothAreaPath(pts, height - padY);
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-visible">
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-hidden">
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={strokeColor} stopOpacity="0.45" />
-          <stop offset="100%" stopColor={strokeColor} stopOpacity="0.04" />
+          <stop offset="0%" stopColor={strokeColor} stopOpacity="0.52" />
+          <stop offset="65%" stopColor={strokeColor} stopOpacity="0.16" />
+          <stop offset="100%" stopColor={strokeColor} stopOpacity="0.02" />
         </linearGradient>
       </defs>
 
-      <polygon points={areaPts} fill={`url(#${gradientId})`} />
-      <polyline
+      {[0.25, 0.5, 0.75, 1].map((ratio) => {
+        const y = height - padY - ratio * (height - padY * 2);
+        return (
+          <g key={ratio}>
+            <line
+              x1={padX}
+              y1={y}
+              x2={width - padX}
+              y2={y}
+              stroke={isDark ? '#1E293B' : '#E2E8F0'}
+              strokeDasharray="4 4"
+            />
+            <text
+              x={4}
+              y={y + 3}
+              fill={isDark ? '#94A3B8' : '#64748B'}
+              className="text-[9px] font-mono"
+            >
+              {Math.round(maxVal * ratio).toLocaleString('en-IN')}
+              {unitSuffix}
+            </text>
+          </g>
+        );
+      })}
+
+      <path d={areaPath} fill={`url(#${gradientId})`} />
+      {/* 3D Depth Shadow Ribbon */}
+      <path
+        d={linePath}
+        transform="translate(0, 5)"
         fill="none"
         stroke={strokeColor}
-        strokeWidth="3"
+        strokeOpacity="0.22"
+        strokeWidth="6"
         strokeLinecap="round"
-        points={linePts}
+      />
+      <path
+        d={linePath}
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth="3.5"
+        strokeLinecap="round"
       />
 
       {coords.map((c, idx) => (
         <g key={`${c.label}-${idx}`}>
-          <circle cx={c.x} cy={c.y} r="4" fill={strokeColor} />
+          <circle cx={c.x} cy={c.y} r="8" fill={strokeColor} fillOpacity="0.18" />
+          <circle
+            cx={c.x}
+            cy={c.y}
+            r="4.5"
+            fill={strokeColor}
+            stroke={isDark ? '#0F172A' : '#FFFFFF'}
+            strokeWidth="2"
+          />
+          <circle cx={c.x - 1.2} cy={c.y - 1.2} r="1.2" fill="#FFFFFF" fillOpacity="0.85" />
           <text
             x={c.x}
-            y={c.y - 8}
+            y={c.y - 10}
             textAnchor="middle"
             fill={isDark ? '#E2E8F0' : '#0F172A'}
             className="text-[9px] font-mono font-bold"
           >
-            {c.value}
+            {c.value.toLocaleString('en-IN')}
             {unitSuffix}
           </text>
           <text
@@ -334,24 +427,36 @@ export function SvgStackedAreaChart({
   const getY = (val: number) =>
     height - padY - (val / maxTotal) * (height - padY * 2);
 
-  const topPts = safeData.map((d, i) => `${getX(i)},${getY(d.s1 + d.s2 + d.s3)}`).join(' ');
-  const poly3 = `${getX(0)},${height - padY} ${topPts} ${getX(safeData.length - 1)},${
-    height - padY
-  }`;
+  const baseline = height - padY;
+  const topCoords = safeData.map((d, i) => ({ x: getX(i), y: getY(d.s1 + d.s2 + d.s3) }));
+  const midCoords = safeData.map((d, i) => ({ x: getX(i), y: getY(d.s1 + d.s2) }));
+  const lowCoords = safeData.map((d, i) => ({ x: getX(i), y: getY(d.s1) }));
 
-  const midPts = safeData.map((d, i) => `${getX(i)},${getY(d.s1 + d.s2)}`).join(' ');
-  const poly2 = `${getX(0)},${height - padY} ${midPts} ${getX(safeData.length - 1)},${
-    height - padY
-  }`;
-
-  const lowPts = safeData.map((d, i) => `${getX(i)},${getY(d.s1)}`).join(' ');
-  const poly1 = `${getX(0)},${height - padY} ${lowPts} ${getX(safeData.length - 1)},${
-    height - padY
-  }`;
+  const topLine = buildSmoothCurvePath(topCoords);
+  const topArea = buildSmoothAreaPath(topCoords, baseline);
+  const midLine = buildSmoothCurvePath(midCoords);
+  const midArea = buildSmoothAreaPath(midCoords, baseline);
+  const lowLine = buildSmoothCurvePath(lowCoords);
+  const lowArea = buildSmoothAreaPath(lowCoords, baseline);
 
   return (
     <div className="space-y-2">
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-hidden">
+        <defs>
+          <linearGradient id="stackGrad3" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={seriesMeta[2].color} stopOpacity="0.48" />
+            <stop offset="100%" stopColor={seriesMeta[2].color} stopOpacity="0.06" />
+          </linearGradient>
+          <linearGradient id="stackGrad2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={seriesMeta[1].color} stopOpacity="0.54" />
+            <stop offset="100%" stopColor={seriesMeta[1].color} stopOpacity="0.08" />
+          </linearGradient>
+          <linearGradient id="stackGrad1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={seriesMeta[0].color} stopOpacity="0.65" />
+            <stop offset="100%" stopColor={seriesMeta[0].color} stopOpacity="0.12" />
+          </linearGradient>
+        </defs>
+
         {[0.25, 0.5, 0.75, 1].map((ratio) => {
           const y = height - padY - ratio * (height - padY * 2);
           return (
@@ -376,18 +481,28 @@ export function SvgStackedAreaChart({
           );
         })}
 
-        <polygon points={poly3} fill={seriesMeta[2].color} fillOpacity="0.28" />
-        <polyline fill="none" stroke={seriesMeta[2].color} strokeWidth="2" points={topPts} />
+        <path d={topArea} fill="url(#stackGrad3)" />
+        <path d={topLine} transform="translate(0, 4)" fill="none" stroke={seriesMeta[2].color} strokeOpacity="0.2" strokeWidth="4" />
+        <path d={topLine} fill="none" stroke={seriesMeta[2].color} strokeWidth="2.5" strokeLinecap="round" />
 
-        <polygon points={poly2} fill={seriesMeta[1].color} fillOpacity="0.38" />
-        <polyline fill="none" stroke={seriesMeta[1].color} strokeWidth="2" points={midPts} />
+        <path d={midArea} fill="url(#stackGrad2)" />
+        <path d={midLine} fill="none" stroke={seriesMeta[1].color} strokeWidth="2.5" strokeLinecap="round" />
 
-        <polygon points={poly1} fill={seriesMeta[0].color} fillOpacity="0.52" />
-        <polyline fill="none" stroke={seriesMeta[0].color} strokeWidth="2.5" points={lowPts} />
+        <path d={lowArea} fill="url(#stackGrad1)" />
+        <path d={lowLine} transform="translate(0, 4)" fill="none" stroke={seriesMeta[0].color} strokeOpacity="0.22" strokeWidth="5" />
+        <path d={lowLine} fill="none" stroke={seriesMeta[0].color} strokeWidth="3" strokeLinecap="round" />
 
         {safeData.map((d, i) => (
           <g key={`${d.label}-${i}`}>
-            <circle cx={getX(i)} cy={getY(d.s1)} r="3.5" fill={seriesMeta[0].color}>
+            <circle cx={getX(i)} cy={getY(d.s1)} r="7" fill={seriesMeta[0].color} fillOpacity="0.18" />
+            <circle
+              cx={getX(i)}
+              cy={getY(d.s1)}
+              r="4"
+              fill={seriesMeta[0].color}
+              stroke={isDark ? '#0F172A' : '#FFFFFF'}
+              strokeWidth="1.8"
+            >
               <title>{`${d.label} • ${seriesMeta[0].label}: ${d.s1.toLocaleString('en-IN')}`}</title>
             </circle>
             <text
