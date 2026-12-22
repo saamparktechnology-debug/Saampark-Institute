@@ -44,7 +44,19 @@ const ROLE_BG_IMAGES: Record<RolePanelType, string> = {
 };
 
 const loginFormSchema = z.object({
-  email: z.string().trim().email('Please enter a valid institutional email'),
+  email: z
+    .string()
+    .trim()
+    .refine(
+      (val) => {
+        if (val.includes('@')) {
+          return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+        }
+        const digits = val.replace(/\D/g, '');
+        return digits.length >= 8 && digits.length <= 15;
+      },
+      { message: 'Please enter a valid email address or phone number' }
+    ),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
@@ -75,6 +87,7 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
 
   const [authTab, setAuthTab] = useState<'LOGIN' | 'REGISTER' | 'FORGOT_OR_OTP'>('LOGIN');
   const [otpMode, setOtpMode] = useState<'PASSWORD_RESET' | 'OTP_LOGIN'>('PASSWORD_RESET');
+  const [resetChannel, setResetChannel] = useState<'EMAIL' | 'PHONE'>('EMAIL');
   const [otpEmail, setOtpEmail] = useState<string>('');
   const [otpCode, setOtpCode] = useState<string>('');
   const [newPassword, setNewPassword] = useState<string>('');
@@ -399,15 +412,15 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
             <form onSubmit={handleSubmit(onSubmitLogin)} className="space-y-4" noValidate>
               <div>
                 <OutlinedField
-                  label="Email"
+                  label="Email / Phone Number"
                   icon={<Mail className="w-4 h-4" />}
                   accentColor="violet"
                 >
                   <input
-                    type="email"
+                    type="text"
                     {...register('email')}
                     className="outlined-input"
-                    placeholder={meta.demoEmail}
+                    placeholder={`${meta.demoEmail} or +919876543210`}
                   />
                 </OutlinedField>
                 {errors.email && (
@@ -503,19 +516,64 @@ export function RoleLoginCard({ rolePanel }: { rolePanel: RolePanelType }) {
                 </button>
               </div>
 
+              {otpMode === 'PASSWORD_RESET' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setResetChannel('EMAIL')}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border font-bold transition cursor-pointer ${
+                      resetChannel === 'EMAIL'
+                        ? 'bg-cyan-600 text-white border-cyan-500 shadow-sm'
+                        : 'bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Email OTP</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResetChannel('PHONE')}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border font-bold transition cursor-pointer ${
+                      resetChannel === 'PHONE'
+                        ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                        : 'bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>Phone / WhatsApp OTP</span>
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
                 <OutlinedField
-                  label="Registered Email"
-                  icon={<Mail className="w-3.5 h-3.5" />}
+                  label={
+                    otpMode === 'PASSWORD_RESET'
+                      ? resetChannel === 'EMAIL'
+                        ? 'Registered Email'
+                        : 'Registered Phone Number'
+                      : 'Registered Email / Phone'
+                  }
+                  icon={
+                    otpMode === 'PASSWORD_RESET' && resetChannel === 'PHONE' ? (
+                      <Phone className="w-3.5 h-3.5" />
+                    ) : (
+                      <Mail className="w-3.5 h-3.5" />
+                    )
+                  }
                   accentColor="cyan"
                   className="flex-1"
                 >
                   <input
-                    type="email"
+                    type="text"
                     required
                     value={otpEmail}
                     onChange={(e) => setOtpEmail(e.target.value)}
-                    placeholder={meta.demoEmail}
+                    placeholder={
+                      otpMode === 'PASSWORD_RESET' && resetChannel === 'PHONE'
+                        ? '+919876543210'
+                        : `${meta.demoEmail} or +919876543210`
+                    }
                     className="outlined-input text-xs"
                   />
                 </OutlinedField>

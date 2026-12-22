@@ -2,9 +2,15 @@ import { z } from 'zod';
 
 export const rolePanelSchema = z.enum(['ADMIN', 'STUDENT', 'TEACHER', 'SUPPORT']);
 
+const emailOrPhoneSchema = z
+  .string()
+  .trim()
+  .min(5, 'Please enter a valid email address or phone number')
+  .max(150);
+
 export const loginValidation = {
   body: z.object({
-    email: z.string().trim().email('Please provide a valid email address').toLowerCase(),
+    email: emailOrPhoneSchema,
     password: z.string().min(8, 'Password must be at least 8 characters'),
     rolePanel: rolePanelSchema,
   }),
@@ -12,15 +18,16 @@ export const loginValidation = {
 
 export const requestOtpValidation = {
   body: z.object({
-    email: z.string().trim().email('Please provide a valid email address').toLowerCase(),
+    email: emailOrPhoneSchema,
     rolePanel: rolePanelSchema,
     purpose: z.enum(['PASSWORD_RESET', 'OTP_LOGIN']).default('PASSWORD_RESET'),
+    deliveryChannel: z.enum(['ALL', 'EMAIL', 'PHONE']).optional(),
   }),
 };
 
 export const resetPasswordWithOtpValidation = {
   body: z.object({
-    email: z.string().trim().email('Please provide a valid email address').toLowerCase(),
+    email: emailOrPhoneSchema,
     rolePanel: rolePanelSchema,
     otp: z
       .string()
@@ -36,7 +43,7 @@ export const resetPasswordWithOtpValidation = {
 
 export const loginWithOtpValidation = {
   body: z.object({
-    email: z.string().trim().email('Please provide a valid email address').toLowerCase(),
+    email: emailOrPhoneSchema,
     rolePanel: rolePanelSchema,
     otp: z
       .string()

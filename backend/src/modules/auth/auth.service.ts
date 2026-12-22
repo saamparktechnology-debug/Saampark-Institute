@@ -241,16 +241,40 @@ export class AuthService {
    * Authenticates a user for a specific role panel (/admin/login, /student/login, /teacher/login, /support/login).
    * Enforces C-003, C-025 & Student Max-2 Concurrent Device Session Guard.
    */
+  /**
+   * Resolves a user account by email address or phone number (exact or last-10-digits match).
+   */
+  private static async findUserByEmailOrPhone(identifier: string) {
+    const trimmed = identifier.trim();
+    if (trimmed.includes('@')) {
+      return prisma.user.findUnique({
+        where: { email: trimmed.toLowerCase() },
+      });
+    }
+    const digits = trimmed.replace(/\D/g, '');
+    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    return prisma.user.findFirst({
+      where: {
+        OR: [
+          { phone: trimmed },
+          ...(last10.length >= 8 ? [{ phone: { endsWith: last10 } }] : []),
+        ],
+      },
+    });
+  }
+
+  /**
+   * Authenticates a user for a specific role panel (`/admin/login`, `/student/login`, etc.).
+   * Strictly enforces role-panel isolation (C-003, C-025) and Max-2 device sessions for STUDENT.
+   */
   static async loginForPanel(
     dto: LoginRequestDto,
     meta: { ipAddress?: string; userAgent?: string; requestId?: string }
   ): Promise<AuthSessionResponseDto> {
-    const user = await prisma.user.findUnique({
-      where: { email: dto.email.toLowerCase() },
-    });
+    const user = await this.findUserByEmailOrPhone(dto.email);
 
     if (!user) {
-      throw new ApiError(401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password.');
+      throw new ApiError(401, 'AUTH_INVALID_CREDENTIALS', 'Invalid email/phone or password.');
     }
 
     const passwordValid = await bcrypt.compare(dto.password, user.passwordHash);
@@ -290,21 +314,19 @@ export class AuthService {
     dto: RequestOtpDto,
     meta: { ipAddress?: string; requestId?: string }
   ) {
-    const normalizedEmail = dto.email.trim().toLowerCase();
-    checkOtpRateLimit(`req:${normalizedEmail}`, 5);
+    const identifier = dto.email.trim().toLowerCase();
+    checkOtpRateLimit(`req:${identifier}`, 5);
 
-    const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
+    const user = await this.findUserByEmailOrPhone(dto.email);
 
     if (!user) {
-      throw ApiError.notFound('No account found with that email address.');
+      throw ApiError.notFound('No account found with that email or phone number.');
     }
     if (user.role !== dto.rolePanel) {
       throw new ApiError(
         403,
         'ROLE_PANEL_MISMATCH',
-        `This email belongs to the ${user.role} portal, not the ${dto.rolePanel} portal.`
+        `This account belongs to the ${user.role} portal, not the ${dto.rolePanel} portal.`
       );
     }
     if (user.status !== 'ACTIVE') {
@@ -315,6 +337,7 @@ export class AuthService {
       );
     }
 
+    const normalizedEmail = user.email.toLowerCase();
     const otpCode = String(crypto.randomInt(100000, 999999));
     const otpHash = hashOtpCode(normalizedEmail, otpCode);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
@@ -368,15 +391,14 @@ export class AuthService {
     ipAddress?: string;
     requestId?: string;
   }) {
-    const normalizedEmail = params.email.trim().toLowerCase();
-    checkOtpRateLimit(`verify:${normalizedEmail}`, 5);
+    const identifier = params.email.trim().toLowerCase();
+    checkOtpRateLimit(`verify:${identifier}`, 5);
 
-    const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
+    const user = await this.findUserByEmailOrPhone(params.email);
     if (!user) {
-      throw new ApiError(400, 'OTP_EXPIRED_OR_INVALID', 'Invalid email or OTP.');
+      throw new ApiError(400, 'OTP_EXPIRED_OR_INVALID', 'Invalid email/phone or OTP.');
     }
+    const normalizedEmail = user.email.toLowerCase();
     if (user.role !== params.rolePanel) {
       throw new ApiError(
         403,
