@@ -1,4 +1,8 @@
-import { apiClient } from '@/lib/axios';
+import {
+  apiClient,
+  clearStoredAuthTokens,
+  setStoredAuthTokens,
+} from '@/lib/axios';
 import {
   ActiveDeviceSessionItem,
   ApiEnvelope,
@@ -18,7 +22,9 @@ export const authService = {
       '/auth/login',
       payload
     );
-    return response.data.data;
+    const data = response.data.data;
+    setStoredAuthTokens(data.accessToken, data.refreshToken);
+    return data;
   },
 
   async requestOtp(payload: RequestOtpPayload): Promise<RequestOtpResponseData> {
@@ -51,7 +57,9 @@ export const authService = {
       '/auth/login-otp',
       payload
     );
-    return response.data.data;
+    const data = response.data.data;
+    setStoredAuthTokens(data.accessToken, data.refreshToken);
+    return data;
   },
 
   async registerStudent(payload: StudentSignupPayload): Promise<LoginResponseData> {
@@ -59,7 +67,9 @@ export const authService = {
       '/auth/student/register',
       payload
     );
-    return response.data.data;
+    const data = response.data.data;
+    setStoredAuthTokens(data.accessToken, data.refreshToken);
+    return data;
   },
 
   async getMe(): Promise<{ user: AuthUser }> {
@@ -100,6 +110,10 @@ export const authService = {
   },
 
   async logout(): Promise<void> {
-    await apiClient.post('/auth/logout');
+    try {
+      await apiClient.post('/auth/logout');
+    } finally {
+      clearStoredAuthTokens();
+    }
   },
 };

@@ -3,6 +3,47 @@ import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000/api/v1';
 
+const ACCESS_TOKEN_KEY = 'argon_access_token';
+const REFRESH_TOKEN_KEY = 'argon_refresh_token';
+
+export function getStoredAccessToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(ACCESS_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function getStoredRefreshToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(REFRESH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthTokens(accessToken?: string | null, refreshToken?: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (accessToken) window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+    if (refreshToken) window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearStoredAuthTokens(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export interface NormalizedApiError {
   statusCode: number;
   code: string;
@@ -17,6 +58,14 @@ export const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+});
+
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredAccessToken();
+  if (token && !config.headers?.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 
 let isRefreshing = false;
@@ -34,6 +83,16 @@ function flushQueue(error: unknown, token: string | null = null) {
     }
   });
   pendingQueue = [];
+}
+
+function redirectToPortalLoginIfNeeded() {
+  if (typeof window === 'undefined') return;
+  const path = window.location.pathname || '';
+  if (path.endsWith('/login')) return;
+  const match = path.match(/^\/(admin|student|teacher|support)(?:\/|$)/);
+  if (match) {
+    window.location.href = `/${match[1]}/login`;
+  }
 }
 
 apiClient.interceptors.response.use(
@@ -58,11 +117,24 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        await apiClient.post('/auth/refresh');
-        flushQueue(null, 'refreshed');
+        const storedRefresh = getStoredRefreshToken();
+        const refreshRes = await apiClient.post<{
+          data?: { accessToken?: string; refreshToken?: string };
+        }>('/auth/refresh', storedRefresh ? { refreshToken: storedRefresh } : {});
+        const newAccess = refreshRes.data?.data?.accessToken;
+        const newRefresh = refreshRes.data?.data?.refreshToken;
+        if (newAccess || newRefresh) {
+          setStoredAuthTokens(newAccess, newRefresh);
+        }
+        if (originalRequest.headers && newAccess) {
+          originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+        }
+        flushQueue(null, newAccess || 'refreshed');
         return apiClient(originalRequest);
       } catch (refreshError) {
+        clearStoredAuthTokens();
         flushQueue(refreshError, null);
+        redirectToPortalLoginIfNeeded();
         return Promise.reject(normalizeApiError(refreshError));
       } finally {
         isRefreshing = false;

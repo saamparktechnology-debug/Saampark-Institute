@@ -57,6 +57,7 @@ export interface StudentSignupPayload {
 export interface LoginResponseData {
   user: AuthUser;
   accessToken: string;
+  refreshToken?: string;
   redirectTo: string;
   evictedOldestSessionsCount?: number;
 }

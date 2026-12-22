@@ -38,6 +38,7 @@ export class AuthController {
     return apiResponse(res, 200, `Signed in to ${result.user.role} panel successfully`, {
       user: result.user,
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       redirectTo: result.redirectTo,
       evictedOldestSessionsCount: result.evictedOldestSessionsCount ?? 0,
     });
@@ -83,6 +84,7 @@ export class AuthController {
     return apiResponse(res, 200, `Signed in via OTP to ${result.user.role} panel`, {
       user: result.user,
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       redirectTo: result.redirectTo,
       evictedOldestSessionsCount: result.evictedOldestSessionsCount ?? 0,
     });
@@ -100,6 +102,7 @@ export class AuthController {
     return apiResponse(res, 201, 'Student account created successfully', {
       user: result.user,
       accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
       redirectTo: result.redirectTo,
     });
   });
@@ -118,6 +121,7 @@ export class AuthController {
 
     return apiResponse(res, 200, 'Session refreshed successfully', {
       accessToken: rotated.accessToken,
+      refreshToken: rotated.refreshToken,
     });
   });
 
