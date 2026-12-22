@@ -6,10 +6,12 @@ import { ApiError } from '../../utils/ApiError';
 import { env } from '../../config/env';
 
 function setAuthCookies(res: Response, accessToken: string, refreshToken: string): void {
+  const cookieSameSite = env.COOKIE_SECURE ? 'none' : 'lax';
+
   res.cookie('argon_access_token', accessToken, {
     httpOnly: true,
     secure: env.COOKIE_SECURE,
-    sameSite: 'lax',
+    sameSite: cookieSameSite,
     maxAge: 15 * 60 * 1000,
     path: '/',
   });
@@ -17,7 +19,7 @@ function setAuthCookies(res: Response, accessToken: string, refreshToken: string
   res.cookie('argon_refresh_token', refreshToken, {
     httpOnly: true,
     secure: env.COOKIE_SECURE,
-    sameSite: 'lax',
+    sameSite: cookieSameSite,
     maxAge: env.JWT_REFRESH_EXPIRES_DAYS * 24 * 60 * 60 * 1000,
     path: '/api/v1/auth',
   });
@@ -159,8 +161,19 @@ export class AuthController {
     if (req.user) {
       await AuthService.logoutSession(req.user.sessionId, req.user.id);
     }
-    res.clearCookie('argon_access_token', { path: '/' });
-    res.clearCookie('argon_refresh_token', { path: '/api/v1/auth' });
+    const cookieSameSite = env.COOKIE_SECURE ? 'none' : 'lax';
+    res.clearCookie('argon_access_token', {
+      path: '/',
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: cookieSameSite,
+    });
+    res.clearCookie('argon_refresh_token', {
+      path: '/api/v1/auth',
+      httpOnly: true,
+      secure: env.COOKIE_SECURE,
+      sameSite: cookieSameSite,
+    });
     return apiResponse(res, 200, 'Logged out successfully', null);
   });
 }
