@@ -181,6 +181,38 @@ html[data-theme="dark"] .card-3d:hover {
   will-change: transform;
 }
 
+@keyframes logoFloat {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.04);
+  }
+}
+
+@keyframes logoAura {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+}
+
+.animate-logo-float {
+  animation: logoFloat 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-logo-aura {
+  animation: logoAura 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 .liquid-glass {
   position: relative;
   overflow: hidden;
